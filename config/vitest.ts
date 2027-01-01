@@ -9,7 +9,7 @@ export default defineConfig({
       enabled: true,
       // Files that only start something are covered by the browser tests or by running them.
       include: ["src/**/*.ts", "config/vite-plugins.ts", "scripts/*-rules.ts"],
-      exclude: ["**/*.{test,e2e}.ts", "src/*/main.ts"],
+      exclude: ["**/*.{test,e2e}.ts", "src/*/main.ts", "src/texts/**"],
       reporter: ["text"],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },

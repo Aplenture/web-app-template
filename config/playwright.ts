@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, type ViewportSize } from "@playwright/test";
+import { appConfig } from "../app.config.ts";
 
 const landingPort = 4173;
 const appPort = 4174;
@@ -22,8 +23,12 @@ function server(product: "landing" | "app", port: number, url: string) {
   };
 }
 
+/** Every screen size in every language, because a longer text can break a layout. */
 function screen(name: string, viewport: ViewportSize, device = {}) {
-  return { name, use: { viewport, ...device } };
+  return appConfig.languages.map((locale) => ({
+    name: `${name}-${locale}`,
+    use: { viewport, locale, ...device },
+  }));
 }
 
 export default defineConfig({
@@ -39,9 +44,9 @@ export default defineConfig({
       : {},
   },
   projects: [
-    screen("desktop", { width: 1280, height: 720 }),
-    screen("phone-portrait", { width: 390, height: 844 }, phone),
-    screen("phone-landscape", { width: 844, height: 390 }, phone),
+    ...screen("desktop", { width: 1280, height: 720 }),
+    ...screen("phone-portrait", { width: 390, height: 844 }, phone),
+    ...screen("phone-landscape", { width: 844, height: 390 }, phone),
   ],
   webServer: [
     server("landing", landingPort, landingUrl),
