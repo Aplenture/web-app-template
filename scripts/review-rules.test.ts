@@ -33,6 +33,8 @@ test.each([
   ["one line in a script", [{ file: "scripts/check.ts", lines: 1 }], "high"],
   ["one line in a Git hook", [{ file: ".githooks/a", lines: 1 }], "high"],
   ["the policy", [{ file: "config/vite-plugins.ts", lines: 1 }], "high"],
+  ["the coverage limits", [{ file: "config/vitest.ts", lines: 1 }], "high"],
+  ["the unused code", [{ file: "knip.json", lines: 1 }], "high"],
   ["the linter", [{ file: ".oxlintrc.json", lines: 1 }], "high"],
   ["stored data", [{ file: "src/core/storage.ts", lines: 1 }], "high"],
 ])("finds the level for %s", (_name, changes, level) => {

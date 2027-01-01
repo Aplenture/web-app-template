@@ -14,7 +14,7 @@ Name given by the project owner: $ARGUMENTS
    - Every other setting in `app.config.ts`. `src/core/settings.ts` explains them.
    - What the app does, in one or two sentences, and who uses it.
    - Special terms that the code and the texts should use.
-2. **Run the script.** Create a branch, then run `npm run setup -- "<name>"`. It sets the name, resets
+2. **Run the script.** Create a branch and run `npm ci`, then `npm run setup -- "<name>"`. It sets the name, resets
    the version to 0.0.0, renames the license of the template, writes `.template.json`, and removes the
    files that only the template needs, including this skill.
 3. **Set the rest.** Enter the other answers in `app.config.ts`.
@@ -30,4 +30,6 @@ Name given by the project owner: $ARGUMENTS
    one, nobody else may use the code.
 7. **Finish.** Use `/finish-branch`.
 8. **Hand over the settings.** Give the project owner the list of GitHub settings in `docs/setup.md`,
-   with direct links to the settings pages of this repository. You cannot change them yourself.
+   with direct links to the settings pages of this repository. You cannot change them yourself. Also give
+   them the sentence from the section about branch names there, for the instructions of their project in
+   Claude.

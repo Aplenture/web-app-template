@@ -9,7 +9,7 @@ The landing page and the app are separate products in one repository, each with 
 
 |            | Landing page                                     | App                                                |
 | ---------- | ------------------------------------------------ | -------------------------------------------------- |
-| Purpose    | Shows the project and leads to the app           | The project itself                                 |
+| Purpose    | Shows the name of the project                    | The project itself                                 |
 | Source     | `src/landing/`                                   | `src/app/`                                         |
 | Comes from | The template, the same in every project          | The project                                        |
 | Build      | `dist/landing/`, for the top folder of a website | `dist/app/`, for any subfolder of the same website |
@@ -107,18 +107,18 @@ Text that is always loaded costs usage in every task, so it is kept short.
 A fresh reviewer has not seen the reasoning behind a change and finds other mistakes than its author.
 Because a review costs usage, `npm run review:scope` decides by the changed files whether one is needed:
 
-| Level    | When                                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| None     | Only texts, docs, styles, tests or package updates, or fewer than 50 other changed lines                                       |
-| `medium` | Any other change                                                                                                               |
-| `high`   | Workflows, Git hooks, scripts, the rules of the linter and the builds, and the storage code, no matter how small the change is |
+| Level    | When                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| None     | Only texts, docs, styles, tests or package updates, or fewer than 50 other changed lines                   |
+| `medium` | Any other change                                                                                           |
+| `high`   | Workflows, Git hooks, scripts and the settings of the checks and builds, no matter how small the change is |
 
 ## Who owns which file
 
 | Owner    | Files                                                                                                                 |
 | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| Project  | `src/app/`, `src/texts/app/`, `app.config.ts`, `CLAUDE.md`, `README.md`, and every doc, rule and skill it adds        |
-| Both     | `src/texts/landing/`, `package.json` and the short config files in the top folder                                     |
+| Project  | `src/app/`, `app.config.ts`, `CLAUDE.md`, `README.md`, and every doc, rule and skill it adds                          |
+| Both     | `package.json` and the short config files in the top folder                                                           |
 | Template | Everything else, such as `scripts/`, `config/`, `src/core/`, `src/landing/`, `.github/` and `.claude/rules/template/` |
 
 If a project needs a change in a file of the template, the change belongs in the template. All other

@@ -18,5 +18,8 @@ paths:
 - Never deploy code from a fork, and never let comments or issues start Claude.
 - Keep the number of jobs small. GitHub rounds every job up to a full minute, and private projects
   have a limited number of free minutes.
-- GitHub starts `workflow_run` and `workflow_dispatch` only for files on `main`, and a commit made with
-  the built-in token starts no workflow.
+- `workflow_run` always uses the workflow file on `main`, so a change takes effect only after the merge.
+- With `workflow_dispatch`, a person can choose any branch, and GitHub then runs the file of that branch.
+  A workflow that releases or deploys must stop unless `github.ref` is `refs/heads/main`.
+- A commit or release made with the built-in token starts no workflow. Start the next one through
+  `workflow_dispatch`, which is exempt.
