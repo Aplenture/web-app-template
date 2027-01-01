@@ -1,0 +1,35 @@
+{
+  "name": "web-app-template",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --config config/vite.app.ts",
+    "dev:landing": "vite --config config/vite.landing.ts",
+    "build": "npm run build:landing && npm run build:app",
+    "build:landing": "vite build --config config/vite.landing.ts",
+    "build:app": "vite build --config config/vite.app.ts",
+    "check": "node scripts/check.ts",
+    "format": "prettier --write --log-level warn .",
+    "lint": "oxlint",
+    "test": "vitest run --config config/vitest.ts",
+    "test:browser": "playwright test --config config/playwright.ts",
+    "prepare": "git config core.hooksPath .githooks || exit 0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "knip": "6.59.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

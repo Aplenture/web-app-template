@@ -1,0 +1,142 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "ignorePatterns": ["dist/", "coverage/", "test-results/"],
+  "rules": {
+    "eqeqeq": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-await-in-loop": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/only-throw-error": "error",
+    "import/no-cycle": "error",
+    "max-lines": [
+      "error",
+      { "max": 300, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-lines-per-function": [
+      "error",
+      { "max": 60, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-depth": ["error", 3],
+    "max-params": ["error", 4],
+    "complexity": ["error", 10]
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "no-console": ["error", { "allow": ["warn", "error"] }],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "name": "indexedDB",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "name": "caches",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "name": "cookieStore",
+            "message": "Use the storage module in src/core/."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "localStorage",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "property": "sessionStorage",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "property": "indexedDB",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "property": "caches",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "property": "cookieStore",
+            "message": "Use the storage module in src/core/."
+          },
+          {
+            "property": "cookie",
+            "message": "Use the storage module in src/core/."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/**/*.ts"],
+      "rules": {
+        "no-restricted-globals": "off",
+        "no-restricted-properties": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/app/**", "**/app", "**/landing/**", "**/landing"],
+                "message": "Core code must not depend on the app or the landing page."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/landing/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/app/**", "**/app"],
+                "message": "The landing page and the app are separate. Shared code belongs in src/core/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/app/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/landing/**", "**/landing"],
+                "message": "The landing page and the app are separate. Shared code belongs in src/core/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
