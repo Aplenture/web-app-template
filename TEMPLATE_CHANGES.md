@@ -1,18 +1,14 @@
 # Template changes
 
-For Claude, during a template update: the steps a project has to do by hand. Work through every
-version between the old and the new one, oldest first. A version without an entry needs no steps.
+For Claude, during a template update: the steps a project has to do by hand. The update prints every
+entry that is new for the project, so nobody has to compare versions.
 
 <!--
-Add new entries below this comment, newest first. Replace "Next version" when the version is released.
-
-## Next version
+Add new entries directly below this comment, newest first. Every entry is one item of the list:
 
 - **What changed:** one sentence.
   **Do this:** the exact steps in the project.
 -->
-
-## Next version
 
 - **What changed:** the landing page has a background picture, which is a new required setting.
   **Do this:** add `background: "src/landing/background.svg"` to `app.config.ts`, or the path of a

@@ -249,4 +249,33 @@ Because a review costs usage, `npm run review:scope` decides by the changed file
 If a project needs a change in a file of the template, the change belongs in the template. All other
 projects then benefit too, and a later template update causes no conflict.
 
+CI shows a warning if a project changes a file of the template after its setup or its last update.
+
+## Template updates
+
 `.template.json` stores the template version a project comes from. Only projects have this file.
+`npm run update:template` applies the difference between that version and a newer one, and the skill
+`/update-template` does what needs judgement: conflicts and the steps in `TEMPLATE_CHANGES.md`.
+
+- **Why not `git merge`:** GitHub creates a project without the history of the template, so every file
+  changed on either side would be a conflict. The script gives Git the missing common version.
+- **The new version updates itself:** `update-template.ts` only loads the new version and starts the
+  `apply-template.ts` in it. A mistake in an old updater can therefore be fixed in the template.
+- **Left out** are the files of the project and the files that only the template needs. `LICENSE` of the
+  template is `LICENSE-TEMPLATE` in a project.
+- **`package.json`** is merged value by value, because Git alone reports a conflict if both sides change
+  neighboring lines. Name, version and license always stay those of the project.
+- **`package-lock.json`** comes from the template, and `npm install` adds the packages of the project.
+- **Projects between two versions:** GitHub copies the newest commit, which is often newer than the last
+  release. The script finds that commit by the content of the first commit of the project.
+- **Steps by hand:** the script prints the entries of `TEMPLATE_CHANGES.md` that are new for the project.
+- **Reviews:** files that are the same in the template need no second review, so `npm run review:scope`
+  leaves them out.
+
+`template-test.yml` exists only in the template. On every push, it creates a project from the last
+release, updates it and runs its checks. If they fail, `TEMPLATE_CHANGES.md` needs a new entry, or the change has to
+stay compatible.
+
+Dependabot runs only in the template. Once a month, it opens at most two pull requests, one for the dev
+tools and one for the actions. Projects get the new versions with their next update, so nobody does the
+same work twice.

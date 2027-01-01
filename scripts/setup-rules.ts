@@ -3,6 +3,7 @@ import { findForeignLetters } from "./repository-rules.ts";
 
 /** Files that only the template repository needs. */
 export const templateOnlyFiles = [
+  "scripts/template-test.ts",
   ".claude/rules/maintainer.md",
   ".claude/skills/new-project",
   ".github/dependabot.yml",
