@@ -47,6 +47,9 @@ jobs:
 
       # It needs no packages, so a wrong name fails within seconds.
       - run: npm run check:branch
+        env:
+          # Only to ask which of two branches with the same number came first.
+          GITHUB_TOKEN: ${{ github.token }}
 
       # Without scripts, no package runs code here, and the Git hooks stay off.
       - run: npm ci --ignore-scripts

@@ -29,10 +29,11 @@ const localBranches = gitLines(
   "--format=%(refname:lstrip=2)",
   "refs/heads/",
 );
-const name = nextBranch(topic, releaseVersion(), [
+const start = `refs/remotes/origin/${values.from}`;
+const name = nextBranch(topic, releaseVersion(start), [
   ...mergedBranches(),
   ...openBranches(),
   ...localBranches,
 ]);
-git("switch", "--quiet", "--no-track", "-c", name, `origin/${values.from}`);
+git("switch", "--quiet", "--no-track", "-c", name, start);
 console.log(`Created ${name} from ${values.from}.`);

@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import {
   findMergedBranches,
-  findNameProblem,
+  findEarlierBranch,
+  findFormProblem,
+  findSameNumber,
   needsVersion,
   nextBranch,
   shownVersion,
@@ -54,37 +56,25 @@ test.each([
   "1.3.1-login-",
   "claude/1.3.1-login",
 ])("rejects the name %s", (name) => {
-  expect(findNameProblem({ name, since: 1 }, [])).toContain("must look like");
+  expect(findFormProblem(name)).toContain("must look like");
 });
 
-test("rejects only the later of two branches with the same number", () => {
-  const first = { name: "1.3.1-menu", since: 10 };
-  const second = { name: "1.3.1-login", since: 20 };
-  const both = [first, second, { name: "1.4.1-other", since: 1 }];
+test("finds branches with the same number", () => {
+  const others = ["1.3.1-login", "1.3.1-menu", "1.3.11-x", "1.4.1-x", "1.3.1"];
 
-  expect(findNameProblem(first, both)).toBeUndefined();
-  expect(findNameProblem(second, both)).toContain("1.3.1-menu");
+  expect(findFormProblem("1.3.1-login")).toBeUndefined();
+  expect(findSameNumber("1.3.1-login", others)).toEqual(["1.3.1-menu"]);
 });
 
-test("a branch that is merged and continues keeps its number", () => {
-  const merged = { name: "1.3.1-login", since: 0 };
-  const other = { name: "1.3.1-menu", since: 10 };
+test("only the first of several branches may keep the number", () => {
+  const menu = { name: "1.3.1-menu", since: 10 };
+  const login = { name: "1.3.1-login", since: 20 };
+  const play = { name: "1.3.1-play", since: 20 };
 
-  expect(
-    findNameProblem({ ...merged, since: 20 }, [merged, other]),
-  ).toBeUndefined();
-  expect(findNameProblem(other, [merged, other])).toContain("1.3.1-login");
-});
-
-test("rejects exactly one of two branches that started in the same second", () => {
-  const branches = ["1.3.1-menu", "1.3.1-login"].map((name) => ({
-    name,
-    since: Infinity,
-  }));
-
-  expect(
-    branches.filter((branch) => findNameProblem(branch, branches)),
-  ).toHaveLength(1);
+  expect(findEarlierBranch(menu, [login, play])).toBeUndefined();
+  expect(findEarlierBranch(login, [play, menu])).toBe("1.3.1-menu");
+  expect(findEarlierBranch(login, [play])).toBeUndefined();
+  expect(findEarlierBranch(play, [login])).toBe("1.3.1-login");
 });
 
 test("skips branches that have no version", () => {

@@ -7,7 +7,7 @@ interface BranchVersion {
   topic: string;
 }
 
-/** A branch that uses a number. Times are in seconds, and 0 stands for a merged branch. */
+/** A branch with the time when it came to GitHub. A merged branch has the time 0. */
 export interface BranchUse {
   name: string;
   since: number;
@@ -87,35 +87,40 @@ export function topicOf(name: string): string {
   return topic === "" ? "branch" : topic;
 }
 
-/** Returns what is wrong with the name of a branch. Of two equal numbers, the later one is wrong. */
-export function findNameProblem(
+/** Returns what is wrong with the form of the name of a branch. */
+export function findFormProblem(name: string): string | undefined {
+  return parseBranch(name)
+    ? undefined
+    : "The name of the branch must look like 1.3.1-login, in lower case.";
+}
+
+export function findSameNumber(
+  name: string,
+  others: readonly string[],
+): string[] {
+  return others.filter(
+    (other) =>
+      other !== name &&
+      parseBranch(other) !== undefined &&
+      numberOf(other) === numberOf(name),
+  );
+}
+
+/** Of several branches with the same number, only the first one may keep it. */
+export function findEarlierBranch(
   branch: BranchUse,
   others: readonly BranchUse[],
 ): string | undefined {
-  const version = parseBranch(branch.name);
-  if (!version)
-    return "The name of the branch must look like 1.3.1-login, in lower case.";
-  // A branch that is already merged and continues keeps its number.
-  const since = Math.min(
-    branch.since,
-    ...others
-      .filter(({ name }) => name === branch.name)
-      .map((own) => own.since),
-  );
-  const earlier = others.find((other) => {
-    const used = parseBranch(other.name);
-    return (
-      used?.line === version.line &&
-      used.number === version.number &&
-      other.name !== branch.name &&
-      (other.since < since ||
-        (other.since === since && other.name < branch.name))
-    );
-  });
-  return (
-    earlier &&
-    `The number ${version.line}.${version.number} already belongs to the branch ${earlier.name}.`
-  );
+  return others.find(
+    (other) =>
+      other.since < branch.since ||
+      (other.since === branch.since && other.name < branch.name),
+  )?.name;
+}
+
+/** For example "1.3.1" of "1.3.1-login". */
+function numberOf(branch: string): string {
+  return branch.slice(0, branch.indexOf("-"));
 }
 
 function toSlug(text: string): string {

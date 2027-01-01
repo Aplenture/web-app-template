@@ -46,6 +46,9 @@ build on another open branch instead of `main`, add `--from 1.3.1-other`.
 rules on every push. If two branches got the same version, the later one fails and the output shows how
 to rename it.
 
+Merge pull requests only with "Create a merge commit" and keep the title that GitHub proposes for it.
+The next version depends on the branch names in these titles.
+
 ## What a build may load
 
 Third-party code is allowed only as a dev dependency. A build that contains any fails.

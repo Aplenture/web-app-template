@@ -1,12 +1,12 @@
 /** Reads from Git which versions are in use. GitHub is the remote "origin". */
 import { git, gitLines } from "./git.ts";
-import { type BranchUse, findMergedBranches } from "./version-rules.ts";
+import { findMergedBranches } from "./version-rules.ts";
 
 const main = "refs/remotes/origin/main";
 const remoteBranches = "refs/remotes/origin/";
 
-/** The version in package.json, which is always the one of the last release. */
-export function releaseVersion(commit = main): string {
+/** The version in package.json, which is the one of the last release that the commit contains. */
+export function releaseVersion(commit: string): string {
   const { version }: { version: string } = JSON.parse(
     git("show", `${commit}:package.json`),
   );
@@ -25,21 +25,29 @@ export function openBranches(): string[] {
   );
 }
 
-/** Every branch that uses a number, with the time of its first own commit. */
-export function branchUses(): BranchUse[] {
-  return [
-    ...mergedBranches().map((name) => ({ name, since: 0 })),
-    ...openBranches().map((name) => ({
-      name,
-      since: firstCommitTime(remoteBranches + name),
-    })),
-  ];
-}
-
-/** The author date, because amending and rebasing keep it. */
-export function firstCommitTime(commit: string): number {
-  const times = gitLines("log", "--format=%at", commit, `^${main}`, "--");
-  return Math.min(...times.map(Number));
+/** The time when a branch came to GitHub. Commits do not show it, because they can be older. */
+export async function pushTime(name: string): Promise<number> {
+  if (!openBranches().includes(name)) return Infinity;
+  const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
+  if (GITHUB_TOKEN === undefined) {
+    throw new Error(
+      `Another branch has the number of ${name}. The check on GitHub shows which one came later.`,
+    );
+  }
+  const query = new URLSearchParams({
+    activity_type: "branch_creation",
+    ref: `refs/heads/${name}`,
+    per_page: "1",
+  });
+  const response = await fetch(
+    `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/activity?${query}`,
+    { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } },
+  );
+  if (!response.ok)
+    throw new Error(`GitHub answers with the status ${response.status}.`);
+  const activities: { timestamp: string }[] = JSON.parse(await response.text());
+  // A branch that GitHub does not list yet has just been pushed.
+  return activities[0] ? Date.parse(activities[0].timestamp) : Infinity;
 }
 
 /** Without the whole history, the build number and the merged branches would be wrong. */
