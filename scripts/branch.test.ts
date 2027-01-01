@@ -57,10 +57,11 @@ test("fails the branch that came to GitHub later, even if its commits are older"
     commit(name);
     git("push", "--quiet", "origin", name);
   }
+  let isListed = true;
   const server = createServer((request, response) => {
     const isLogin = request.url?.includes("1.3.1-login");
     const timestamp = isLogin ? "2027-01-01T10:00:00Z" : "2027-01-01T11:00:00Z";
-    response.end(JSON.stringify([{ timestamp }]));
+    response.end(JSON.stringify(isListed ? [{ timestamp }] : []));
   });
   await once(server.listen(0, "127.0.0.1"), "listening");
   const address = server.address();
@@ -76,6 +77,8 @@ test("fails the branch that came to GitHub later, even if its commits are older"
   expect((await run("check-branch")).output).toContain(
     "git branch -m '1.3.1-menu' 1.3.2-menu",
   );
+  isListed = false;
+  expect((await run("check-branch")).ok).toBe(false);
   variables = {};
   expect((await run("check-branch")).output).toContain("The check on GitHub");
   server.close();
@@ -88,8 +91,13 @@ test("fails a number that a merged branch has used", async () => {
   git("merge", "--quiet", "--no-ff", "1.3.1-login");
   git("push", "--quiet", "origin", "main");
   git("switch", "--quiet", "-c", "1.3.1-menu");
+  commitVersion("1.4.0");
+  git("push", "--quiet", "origin", "1.3.1-menu");
 
-  expect((await run("check-branch")).output).toContain("1.3.1-login already");
+  const { output } = await run("check-branch");
+  expect(output).toContain("1.3.1-login already");
+  expect(output).toContain("git branch -m '1.3.1-menu' 1.3.2-menu");
+  expect(output).toContain("must stay 1.3.0");
 });
 
 test("a branch on top of an older one keeps its release", async () => {

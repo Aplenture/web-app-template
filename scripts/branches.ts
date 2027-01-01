@@ -26,10 +26,10 @@ export function openBranches(): string[] {
 }
 
 /** The time when a branch came to GitHub. Commits do not show it, because they can be older. */
-export async function pushTime(name: string): Promise<number> {
-  if (!openBranches().includes(name)) return Infinity;
+export async function pushTime(name: string): Promise<number | undefined> {
+  if (!openBranches().includes(name)) return undefined;
   const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = process.env;
-  if (GITHUB_TOKEN === undefined) {
+  if (!GITHUB_API_URL || !GITHUB_REPOSITORY || !GITHUB_TOKEN) {
     throw new Error(
       `Another branch has the number of ${name}. The check on GitHub shows which one came later.`,
     );
@@ -46,8 +46,7 @@ export async function pushTime(name: string): Promise<number> {
   if (!response.ok)
     throw new Error(`GitHub answers with the status ${response.status}.`);
   const activities: { timestamp: string }[] = JSON.parse(await response.text());
-  // A branch that GitHub does not list yet has just been pushed.
-  return activities[0] ? Date.parse(activities[0].timestamp) : Infinity;
+  return activities[0] && Date.parse(activities[0].timestamp);
 }
 
 /** Without the whole history, the build number and the merged branches would be wrong. */

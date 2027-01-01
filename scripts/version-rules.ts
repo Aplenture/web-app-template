@@ -7,7 +7,7 @@ interface BranchVersion {
   topic: string;
 }
 
-/** A branch with the time when it came to GitHub. A merged branch has the time 0. */
+/** A branch with the time when it came to GitHub. */
 export interface BranchUse {
   name: string;
   since: number;

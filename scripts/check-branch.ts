@@ -21,6 +21,9 @@ const merged = mergedBranches();
 const open = openBranches();
 // The name is empty for a pull request from a fork, which never gets a version.
 const name = git("branch", "--show-current").trim();
+// The package.json of the branch itself could contain a wrong version.
+const start = git("merge-base", "HEAD", "refs/remotes/origin/main").trim();
+const lastRelease = releaseVersion(start);
 const nameProblem =
   name !== "" && needsVersion(name)
     ? (findFormProblem(name) ?? (await findNumberProblem()))
@@ -38,19 +41,26 @@ if (problems.length > 0) {
 async function findNumberProblem(): Promise<string | undefined> {
   const rivals = findSameNumber(name, [...merged, ...open]);
   if (rivals.length === 0) return undefined;
-  const [own, ...others] = await Promise.all([use(name), ...rivals.map(use)]);
-  const earlier = findEarlierBranch(own, others);
+  const mergedRival = rivals.find((rival) => merged.includes(rival));
+  const earlier = merged.includes(name)
+    ? undefined
+    : (mergedRival ?? (await findEarlierOpenBranch(rivals)));
   return earlier && `The branch ${earlier} already has this number.`;
 }
 
-async function use(branch: string) {
-  const since = merged.includes(branch) ? 0 : await pushTime(branch);
-  return { name: branch, since };
+/** Without a known time, this branch counts as the later one, so that never both pass. */
+async function findEarlierOpenBranch(rivals: string[]) {
+  const own = { name, since: (await pushTime(name)) ?? Infinity };
+  const others = rivals.map(async (rival) => ({
+    name: rival,
+    since: (await pushTime(rival)) ?? 0,
+  }));
+  return findEarlierBranch(own, await Promise.all(others));
 }
 
 function renameHelp(): string {
   const used = [...merged, ...open];
-  const free = nextBranch(topicOf(name), releaseVersion("HEAD"), used);
+  const free = nextBranch(topicOf(name), lastRelease, used);
   // The name could contain characters that start a command in a shell.
   const old = `'${name.replaceAll("'", String.raw`'\''`)}'`;
   return (
@@ -61,15 +71,13 @@ function renameHelp(): string {
 }
 
 function findVersionChange(): string[] {
-  const start = git("merge-base", "HEAD", "refs/remotes/origin/main").trim();
-  const before = releaseVersion(start);
   const after = releaseVersion("HEAD");
   // A new project starts at 0.0.0 instead of the version of the template.
   const isNewProject =
     after === "0.0.0" && gitLines("tag", "-l", "v*").length === 0;
-  return after === before || isNewProject
+  return after === lastRelease || isNewProject
     ? []
     : [
-        `package.json: the version must stay ${before}, because only a release changes it`,
+        `package.json: the version must stay ${lastRelease}, because only a release changes it`,
       ];
 }
