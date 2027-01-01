@@ -11,18 +11,28 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
 // Every test starts Git many times, which is slow on Windows.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const lines = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n";
 const branch = "0.1.1-template-1-4-0";
+let prepared = "";
 let folder = "";
 
 /** Version 1.3.0, a commit without a version from which the project is created, and version 1.4.0. */
-beforeEach(() => {
-  folder = mkdtempSync(path.join(tmpdir(), "template-update-"));
+beforeAll(() => {
+  prepared = mkdtempSync(path.join(tmpdir(), "template-update-"));
+  folder = prepared;
   git("template", "init", "--quiet", "-b", "main", ".");
   cpSync(import.meta.dirname, path.join(folder, "template/scripts"), {
     recursive: true,
@@ -61,6 +71,14 @@ beforeEach(() => {
   rmSync(path.join(folder, "template/src/core/removed.ts"));
   commit("template", "Version 1.4.0");
   git("template", "tag", "v1.4.0");
+});
+
+afterAll(() => rmSync(prepared, { recursive: true }));
+
+// Copying the repositories is much faster than creating them for every test.
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), "template-update-"));
+  cpSync(prepared, folder, { recursive: true });
 });
 
 afterEach(() => rmSync(folder, { recursive: true }));
@@ -155,7 +173,7 @@ test("warns only about changed files of the template", () => {
     "src/core/new.ts": "changed\n",
     "src/core/code.ts": "changed\n",
     "src/app/main.ts": "changed\n",
-    "scripts/levels.ts": "changed\n",
+    "scripts/game-levels.ts": "changed\n",
     "scripts/added.ts": "added\n",
   });
   commit("project", "Change files");
@@ -189,7 +207,7 @@ function createProject() {
     "src/app/main.ts": "game\n",
   });
   commit("project", "Setup");
-  write("project", { "scripts/levels.ts": "own\n" });
+  write("project", { "scripts/game-levels.ts": "own\n" });
   commit("project", "Add a script");
   git("project", "tag", "v1.3.0");
   git("project", "push", "--quiet", "origin", "main");
