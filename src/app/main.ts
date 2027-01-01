@@ -19,12 +19,15 @@ function showStorageProblem(error: unknown): undefined {
   if (problem) problem.textContent = texts.storageProblem;
 }
 
-// Without storage, for example because the visitor has blocked it, the app still counts.
-const storage = await openStorage<StoredData>(appConfig.id, migrations).catch(
-  showStorageProblem,
-);
-const start = await storage?.get("count").catch(showStorageProblem);
-const counter = new Counter(start);
+async function loadStoredData() {
+  const storage = await openStorage<StoredData>(appConfig.id, migrations);
+  return { storage, count: await storage.get("count") };
+}
+
+// Without storage, for example because the visitor has blocked it, the app still counts. It must not
+// store anything after a failed read, because that would replace the real count.
+const stored = await loadStoredData().catch(showStorageProblem);
+const counter = new Counter(stored?.count);
 
 function showCount(): void {
   if (count) count.textContent = texts.clicks(counter.value);
@@ -34,7 +37,7 @@ if (add) add.textContent = texts.add;
 add?.addEventListener("click", () => {
   counter.add();
   showCount();
-  storage?.set("count", counter.value).catch(showStorageProblem);
+  stored?.storage.set("count", counter.value).catch(showStorageProblem);
 });
 showCount();
 add?.removeAttribute("hidden");

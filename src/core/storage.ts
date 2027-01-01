@@ -30,8 +30,8 @@ interface StoredData {
 const valueStore = "values";
 /** Contains a single list with the names of all applied migrations. */
 const migrationStore = "migrations";
-/** How long another tab may take to close its connection, in milliseconds. */
-const patience = 3000;
+/** How long the browser may take to open a database, in milliseconds. */
+const patience = 5000;
 const releases = "releases/";
 const byNumber = new Intl.Collator("en", { numeric: true });
 
@@ -108,7 +108,6 @@ function fits(
   return applied.every((name, index) => migrations[index]?.name === name);
 }
 
-/** A branch can be older than the newest release, so it skips data that it does not know. */
 async function readNewestRelease(
   appId: string,
   build: string,
@@ -117,25 +116,31 @@ async function readNewestRelease(
 ): Promise<StoredData | undefined> {
   const prefix = databaseName(appId, releases);
   const own = databaseName(appId, build);
-  const isEarlier = (name: string) =>
-    !own.startsWith(prefix) || byNumber.compare(name, own) < 0;
-  const candidates = await Promise.all(
-    names
-      .filter((name) => name.startsWith(prefix) && isEarlier(name))
-      .toSorted((a, b) => byNumber.compare(b, a))
-      .map(async (name) => {
-        const database = await connect(name);
-        return { database, applied: await readApplied(database) };
-      }),
-  );
-  const source = candidates.find(({ applied }) => fits(applied, migrations));
-  const values =
-    source &&
-    (await readValues(
-      source.database.transaction(valueStore).objectStore(valueStore),
-    ));
-  for (const { database } of candidates) database.close();
-  return source && values && { applied: source.applied, values };
+  const isRelease = own.startsWith(prefix);
+  const candidates = names
+    .filter((name) => name.startsWith(prefix))
+    .filter((name) => !isRelease || byNumber.compare(name, own) < 0)
+    .toSorted((a, b) => byNumber.compare(b, a));
+  for (const name of candidates) {
+    // oxlint-disable-next-line no-await-in-loop -- older releases are needed only if this one does not fit
+    const data = await readDatabase(name);
+    if (fits(data.applied, migrations)) return data;
+    // A branch can be older than the newest release, so only a release has to know all data.
+    if (isRelease)
+      throw new Error(`The data of ${name} does not fit this release.`);
+  }
+  return undefined;
+}
+
+async function readDatabase(name: string): Promise<StoredData> {
+  const database = await connect(name);
+  try {
+    const store = database.transaction(valueStore).objectStore(valueStore);
+    const values = await readValues(store);
+    return { applied: await readApplied(database), values };
+  } finally {
+    database.close();
+  }
 }
 
 /** Opens a database that exists. */
@@ -254,13 +259,16 @@ function finished<Result>(request: IDBRequest<Result>): Promise<Result> {
 /** Like finished, but it gives up if another tab does not close its connection. */
 function unblocked(request: IDBOpenDBRequest): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    request.addEventListener("blocked", () =>
-      setTimeout(() => {
-        reject(new Error("Another tab with this app blocks the storage."));
-        // Nobody would use or close a connection that opens later.
-        request.addEventListener("success", () => request.result?.close());
-      }, patience),
-    );
-    finished(request).then(resolve, reject);
+    // The browser does not report every case of waiting, so the time counts from the start.
+    const timer = setTimeout(() => {
+      reject(new Error("Another tab with this app blocks the storage."));
+      // Nobody would use or close a connection that opens later.
+      request.addEventListener("success", () => request.result?.close());
+    }, patience);
+    // The waiting is over, and migrating a lot of data may take longer.
+    request.addEventListener("upgradeneeded", () => clearTimeout(timer));
+    finished(request)
+      .finally(() => clearTimeout(timer))
+      .then(resolve, reject);
   });
 }

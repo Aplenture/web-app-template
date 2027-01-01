@@ -181,18 +181,44 @@ test.each([
   },
 );
 
+test("a release refuses to start without the data of the release before", async () => {
+  await store("releases/1.3.0", 3);
+  await open("releases/1.4.0", [renameCount]);
+
+  await expect(open("releases/1.5.0", [addOne, renameCount])).rejects.toThrow(
+    "releases/1.4.0 does not fit",
+  );
+});
+
+test("opens only the release that it copies", async () => {
+  await store("releases/1.2.0", 2);
+  await store("releases/1.3.0", 3);
+  const openDatabase = vi.spyOn(indexedDB, "open");
+
+  await open("releases/1.4.0");
+
+  const names = openDatabase.mock.calls.map(([name]) => name);
+  expect(names).not.toContain("app:releases/1.2.0");
+});
+
 test("gives up when another tab blocks the storage, and blocks nobody afterwards", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await store("main", 1);
   const other = await new Promise<IDBDatabase>((resolve) => {
     const request = indexedDB.open("app:main");
     request.addEventListener("success", () => resolve(request.result));
   });
+  const wasBlocked = new Promise((resolve) => {
+    other.addEventListener("versionchange", resolve);
+  });
 
-  const blocked = expect(open("main", [renameCount])).rejects.toThrow("blocks");
-  await vi.waitUntil(() => vi.getTimerCount() > 0);
+  const first = expect(open("main", [renameCount])).rejects.toThrow("blocks");
+  await wasBlocked;
+  // The browser reports nothing to a tab that waits behind the blocked one.
+  const second = expect(open("main", [renameCount])).rejects.toThrow("blocks");
+  await vi.waitUntil(() => vi.getTimerCount() === 2);
   vi.runAllTimers();
-  await blocked;
+  await Promise.all([first, second]);
   vi.useRealTimers();
 
   other.close();
