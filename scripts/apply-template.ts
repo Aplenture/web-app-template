@@ -114,11 +114,12 @@ function applyDifference(base: string): string[] {
   const { status, stderr } = spawnSync(
     "git",
     [
-      // Without this, files that the project has added could move to another folder.
-      "-c",
-      "merge.directoryRenames=false",
       "cherry-pick",
       "--no-commit",
+      // Git would otherwise look for moved files and could change a similar one of the project. The
+      // default strategy ignores this option in older versions of Git, such as 2.43.
+      "--strategy=recursive",
+      "--strategy-option=no-renames",
       after,
     ],
     { encoding: "utf8" },

@@ -129,6 +129,16 @@ test("names the files that both sides have changed", () => {
   expect(read("src/core/code.ts")).toContain("<<<<<<<");
 });
 
+test("never follows a file that the project has moved", () => {
+  git("project", "mv", "src/core/code.ts", "src/app/code.ts");
+  commit("project", "Move a file of the template");
+  git("project", "push", "--quiet", "origin", "main");
+  const moved = read("src/app/code.ts");
+
+  expect(update().output).toContain("Conflicts:\nsrc/core/code.ts\n");
+  expect(read("src/app/code.ts")).toBe(moved);
+});
+
 test("starts from the last version if the first commit is unknown", () => {
   write("project", { ".template.json": '{ "version": "1.3.0" }' });
   git("project", "switch", "--quiet", "--orphan", "other");
@@ -161,6 +171,16 @@ test("needs no second review for what comes from the template", () => {
   commit("project", "Change a script");
   expect(run("review-scope").output).toContain(
     "Sensitive files:\n  scripts/check.ts\n",
+  );
+});
+
+test("reviews a deleted file of the project", () => {
+  update();
+  git("project", "rm", "--quiet", "--force", "scripts/game-levels.ts");
+  commit("project", "Update the template and delete a script");
+
+  expect(run("review-scope").output).toContain(
+    "Sensitive files:\n  scripts/game-levels.ts\n",
   );
 });
 

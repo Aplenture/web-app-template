@@ -48,5 +48,8 @@ function findReviewedFiles(): (file: string) => boolean {
   const different = new Set(
     git("diff", "--name-only", "-z", "--no-renames", tag, "HEAD").split("\0"),
   );
-  return (file) => !different.has(file);
+  // A file of the project that this branch deletes is missing on both sides, too.
+  const isFromTemplate = (file: string) =>
+    gitLines("log", "-1", "--format=%H", tag, "--", file).length > 0;
+  return (file) => !different.has(file) && isFromTemplate(file);
 }
