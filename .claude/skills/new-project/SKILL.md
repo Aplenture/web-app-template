@@ -14,7 +14,7 @@ Name given by the project owner: $ARGUMENTS
    - Every other setting in `app.config.ts`. `src/core/settings.ts` explains them.
    - What the app does, in one or two sentences, and who uses it.
    - Special terms that the code and the texts should use.
-2. **Run the script.** Create a branch and run `npm ci`, then `npm run setup -- "<name>"`. It sets the name, resets
+2. **Run the script.** Create a branch with `npm run branch -- setup` and run `npm ci`, then `npm run setup -- "<name>"`. It sets the name, resets
    the version to 0.0.0, renames the license of the template, writes `.template.json`, and removes the
    files that only the template needs, including this skill.
 3. **Set the rest.** Enter the other answers in `app.config.ts`.

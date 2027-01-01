@@ -12,6 +12,7 @@ leave this file unchanged, because a template update replaces it.
 - Write code, comments, docs and commit messages in English. Answer the person in their language.
 - Never put a key or password into the repository, not even for a test. Every visitor can read the
   delivered code. An app that needs a secret key needs its own server.
+- Put every visible text into `src/texts/`, in every language of the project.
 - Use relative paths in the app, because every build is in a subfolder of the website.
 - Code that the landing page and the app both need belongs in `src/core/`. Logic of the app stays in
   `src/app/`.
@@ -34,8 +35,12 @@ leave this file unchanged, because a template update replaces it.
 ## Branches
 
 - Never push to `main`. The person opens and merges the pull requests.
+- Create every branch with `npm run branch -- <topic>`, and push it under that name. It contains the
+  version, so never invent or change a number yourself.
+- Never change the version in `package.json`. Only a release does that.
+- If GitHub reports that another branch has the same number, run the command that the check prints.
 - Branch from `main`. Build on another open branch only if you need its code and it is green,
-  reviewed and only waiting for the merge. If it still changes, do independent work first.
+  reviewed and only waiting for the merge: `npm run branch -- <topic> --from <open branch>`. If it still changes, do independent work first.
 - Do not stack a third branch on two open ones. Wait for a merge instead.
 - Put two small changes that only make sense together into one branch.
 - A change to `deploy.yml`, a template update or a change across many files is merged before other
