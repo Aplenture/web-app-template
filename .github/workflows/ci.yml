@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The version check needs all branches and the whole history.
+          fetch-depth: 0
 
       - name: Check the workflow files
         env:
@@ -42,6 +44,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      # It needs no packages, so a wrong name fails within seconds.
+      - run: npm run check:branch
 
       # Without scripts, no package runs code here, and the Git hooks stay off.
       - run: npm ci --ignore-scripts

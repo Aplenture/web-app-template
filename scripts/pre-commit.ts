@@ -1,8 +1,9 @@
 /** Formats and lints the files of a commit. Git starts it through .githooks/pre-commit. */
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { lstatSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { format, getFileInfo, resolveConfig } from "prettier";
+import { git } from "./git.ts";
 
 const staged = changedFiles("--cached").filter((file) =>
   lstatSync(file).isFile(),
@@ -62,11 +63,4 @@ function changedFiles(...options: string[]): string[] {
     "-z",
   );
   return output.split("\0").filter((file) => file !== "");
-}
-
-function git(...args: string[]): string {
-  return execFileSync("git", args, {
-    encoding: "utf8",
-    maxBuffer: 100_000_000,
-  });
 }
