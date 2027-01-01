@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { Plugin, PreviewServer } from "vite";
+import { normalizePath, type Plugin, type PreviewServer } from "vite";
 import type { Versions } from "../src/landing/versions.ts";
 
 const preloadHelperId = "\0vite/preload-helper.js";
@@ -25,7 +25,7 @@ export function projectName(name: string): Plugin {
 
 /** Makes the background picture of the project available in style sheets as url("background"). */
 export function background(repository: string, file: string): Plugin {
-  const picture = path.join(repository, file);
+  const picture = normalizePath(path.join(repository, file));
   if (!existsSync(picture))
     throw new Error(`app.config.ts: the background "${file}" does not exist`);
   return {
@@ -41,7 +41,8 @@ export function background(repository: string, file: string): Plugin {
  * It has to come before contentSecurityPolicy, whose line must be the first in the page.
  */
 export function devMode(repository: string): Plugin {
-  const file = path.join(repository, "src/core/dev-mode.ts");
+  // Vite writes paths with "/" on every system.
+  const file = normalizePath(path.join(repository, "src/core/dev-mode.ts"));
   return {
     name: "template:dev-mode",
     apply: "build",
