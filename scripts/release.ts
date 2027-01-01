@@ -6,17 +6,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { releaseVersion } from "./branches.ts";
-import { git } from "./git.ts";
+import { botAuthor, git } from "./git.ts";
 import { findReleaseProblem, setVersion } from "./version-rules.ts";
 
 const files = ["package.json", "package-lock.json"];
-/** GitHub shows commits with this address as made by its own bot. */
-const author = [
-  "-c",
-  "user.name=github-actions[bot]",
-  "-c",
-  "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-];
 
 const { values, positionals } = parseArgs({
   options: { publish: { type: "boolean", default: false } },
@@ -39,7 +32,7 @@ function release(): string | undefined {
 
 /** Returns what went wrong. Running it again after a later step has failed does no harm. */
 function publish(tag: string): string | undefined {
-  git(...author, "commit", "--quiet", "-m", `Release ${version}`, ...files);
+  git(...botAuthor, "commit", "--quiet", "-m", `Release ${version}`, ...files);
   if (git("ls-remote", "origin", tag) !== "") {
     git("fetch", "--quiet", "--depth=2", "origin", tag);
     return contentAndParent("FETCH_HEAD") === contentAndParent("HEAD")

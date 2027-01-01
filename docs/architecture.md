@@ -24,7 +24,7 @@ The landing page and the app are separate products in one repository, each with 
 ## Landing page
 
 The landing page finds the builds of the app in `versions.json`, a file in the top folder of the
-website. It is not part of a build. `src/landing/versions.ts` defines its content:
+website. The deploy writes it, so it is not part of a build. `src/landing/versions.ts` defines its content:
 
 ```json
 {
@@ -151,7 +151,7 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 ## GitHub Actions
 
 `ci.yml` runs all checks on every push and for pull requests from forks. `release.yml` publishes a
-release.
+release. `deploy.yml` brings the website in line with GitHub.
 
 - **One job**, because GitHub rounds every job up to a full minute and private repositories have a limited
   number of free minutes.
@@ -176,6 +176,42 @@ release.
   was started. So every released commit has passed the checks.
 - **Repeating the second job is safe.** It skips what an earlier attempt has already done.
 - **The deploy** starts only if the repository contains a `deploy.yml`.
+
+### Deploy
+
+`deploy.yml` runs after a successful CI run, after a release, when a branch is deleted, or by hand. It
+always comes from `main`, so a branch cannot change it. The template itself and projects without the
+variable `DEPLOY` skip it, which costs no computing time.
+
+| Step                       | Does                                                                | Job      |
+| -------------------------- | ------------------------------------------------------------------- | -------- |
+| `scripts/deploy-plan.ts`   | Asks GitHub which builds the website should have                    | `build`  |
+| `scripts/deploy-build.ts`  | Builds those that are missing on the website                        | `build`  |
+| `scripts/deploy-upload.ts` | Uploads and deletes the difference. Only this step has the password | `upload` |
+
+- **Which commit:** the newest one of a branch that has passed CI. For `main`, the commit of a release
+  counts too. A release is not built again, its `app.zip` is used.
+- **Why two jobs:** the first one runs code of the branches and packages, so it has no password and may
+  not change anything. The second one installs nothing and treats the builds only as files.
+- **All builds share the first job**, because more jobs would cost more. So code in one branch could
+  change the build of another. Only people with write access can push such code, and they can reach the
+  password anyway. A harmful package in a branch is a risk even before the merge.
+- **Without reading the server:** the branch `deploy-state` contains every file the deploy has uploaded,
+  with its checksum, and the commit of every build. It has a single commit, which is replaced every time.
+- **Every deploy is complete.** It compares everything with GitHub, so the next one repairs a failed one.
+  Before the first upload, the deploy marks all files it is going to change as incomplete. While a large
+  upload runs, it saves which ones have arrived.
+- **Order:** first the files that a page loads, then the pages, then `versions.json`, and deletions last.
+  A new page therefore never arrives before its files. A page of `main` or a branch that is open during
+  a deploy can miss a file that it loads later, until the visitor loads it again. Releases never change.
+- **A build that fails** or takes too long does not stop the others. The website keeps the old one, and the
+  run shows a warning. If there is no complete old one, the run fails at the end. The branch stays in
+  `versions.json` in any case, so that visitors keep its data. After ten minutes, the job starts no more
+  builds and leaves the rest to the next deploy.
+- **curl** does the upload, because every machine of GitHub has it. It refuses a server without encryption
+  or with a wrong certificate, and gets the password through its standard input.
+- **Tests:** the template repository tests the upload against a small FTPS server in
+  `scripts/ftps-test-server.ts`, which refuses every command for reading.
 
 ## Rules for Claude
 

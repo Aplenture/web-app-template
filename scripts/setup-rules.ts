@@ -7,6 +7,9 @@ export const templateOnlyFiles = [
   ".claude/skills/new-project",
   ".github/dependabot.yml",
   ".github/workflows/template-test.yml",
+  "scripts/deploy-plan.test.ts",
+  "scripts/deploy-upload.test.ts",
+  "scripts/ftps-test-server.ts",
 ];
 
 /** Returns a reason if the name cannot be used. */

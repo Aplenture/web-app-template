@@ -9,5 +9,6 @@
     "config/vite.{landing,app}.ts",
     "scripts/{branch,check,check-branch,check-build,check-repository,pre-commit,version}.ts"
   ],
+  "ignoreBinaries": ["openssl"],
   "project": ["app.config.ts", "{src,config,scripts}/**/*.ts"]
 }

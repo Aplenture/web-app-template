@@ -50,8 +50,37 @@ Claude:
 A new project has the version 0.0.0. When your app is ready for visitors, publish 0.1.0 or 1.0.0, as the
 section "Releases" in `README.md` describes.
 
+## 5. Switch on the deploy
+
+Without this step, everything else works, but nothing is uploaded to a web server. You need a web server
+with FTPS, which almost every web host offers.
+
+1. Create an FTPS account at your web host that can write only to the folder of this website. Use it for
+   nothing else. If its password ever leaks, you only have to change it.
+2. In your repository, open **Settings**, **Secrets and variables**, **Actions**. Add these values under
+   **Secrets**:
+
+   | Secret          | Value                                             |
+   | --------------- | ------------------------------------------------- |
+   | `FTPS_SERVER`   | The name of the server, such as `ftp.example.com` |
+   | `FTPS_USER`     | The user name                                     |
+   | `FTPS_PASSWORD` | The password                                      |
+
+3. Add the variable `DEPLOY` with the value `on` on the same page under **Variables**.
+4. Open **Actions**, **Deploy**, and click **Run workflow**. The first run uploads everything.
+
+Use the server name from the documentation of your web host, because the certificate of the server has to
+contain it. If the account does not start in the folder of the website, add the folder, as in
+`ftp.example.com/httpdocs`. If your web host names port 990, add it, as in `ftp.example.com:990`.
+
+The deploy changes only files that it has uploaded itself. But it replaces a file with the same name, such as an
+`index.html` in the top folder, so start with an empty folder.
+
 ## Costs on GitHub
 
 GitHub Actions are free in public repositories. Private repositories of a free account share a monthly
 amount of free computing time. Without a payment method, GitHub stops the workflows when it is used up.
 With one, set a budget that stops the usage, so that there are no surprise costs.
+
+Every push uses a few minutes for the checks. With the deploy switched on, every push and every deleted
+branch uses at least two more.
