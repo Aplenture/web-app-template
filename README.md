@@ -22,12 +22,32 @@ separate website with its own build.
 | `npm run dev`          | Starts the app for development                                       |
 | `npm run dev:landing`  | Starts the landing page for development                              |
 | `npm run build`        | Builds both into `dist/`                                             |
+| `npm run branch`       | Creates a branch with the next version, see below                    |
 | `npm run check`        | Runs every check, the same as on GitHub. Only failures print details |
 | `npm test`             | Runs the unit tests                                                  |
 | `npm run test:browser` | Runs the browser tests on the last build                             |
 | `npm run format`       | Formats all files                                                    |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
+
+## Branches and versions
+
+The name of a branch contains its version, and the number of commits is the build number. Create every
+branch with this command, so that it gets the next free version:
+
+```sh
+npm run branch -- login
+```
+
+After release 1.3.0, this creates `1.3.1-login`. A build of it shows a version such as `1.3.1+428`. To
+build on another open branch instead of `main`, add `--from 1.3.1-other`.
+
+`package.json` contains the version of the last release. Only a release changes it. GitHub checks both
+rules on every push. If two branches got the same version, the later one fails and the output shows how
+to rename it.
+
+Merge pull requests only with "Create a merge commit" and keep the title that GitHub proposes for it.
+The next version depends on the branch names in these titles.
 
 ## What a build may load
 
