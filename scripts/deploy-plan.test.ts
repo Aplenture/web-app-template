@@ -91,7 +91,11 @@ test("knows the commit that has just passed, even if the list does not", () => {
 test("never goes back to an older commit, for example while CI runs again", () => {
   const builds = {
     main: { commit: commits["passed"], version: "0.0.0+1" },
-    "branches/0.1.1-login": { commit: commits["login"], version: "0.1.1+3" },
+    "branches/0.1.1-login": {
+      commit: commits["login"],
+      version: "0.1.1+3",
+      incomplete: true,
+    },
   };
   const state = { run: 1, builds, files: {} };
   writeFileSync(path.join(answers, "0.1.1-login"), `${commits["passed"]}\n`);

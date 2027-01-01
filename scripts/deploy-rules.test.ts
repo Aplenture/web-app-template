@@ -96,11 +96,16 @@ test("counts a build as incomplete until all of its files have arrived", () => {
 
   const during = stateDuring(state, { run: 2, builds, files });
 
+  // All stay in the list of builds, because visitors could lose the data of a missing branch.
   expect(during.builds).toEqual({
     [landing]: withoutLogin[landing],
-    // It stays in the list of builds, but no commit matches it.
-    main: { commit: "", version: "1.3.0+4" },
+    main: { commit: "c", version: "1.3.0+6", incomplete: true },
+    "releases/1.3.0": { commit: "a", version: "1.3.0", incomplete: true },
   });
+  expect(findMissingBuilds(builds, { ...during })).toEqual([
+    "main",
+    "releases/1.3.0",
+  ]);
   expect(during.files).toEqual({
     "index.html": "1",
     "versions.json": "",
@@ -110,15 +115,26 @@ test("counts a build as incomplete until all of its files have arrived", () => {
   });
 });
 
-test("counts a build as incomplete while only old files are left to delete", () => {
-  const before = { ...state, files: { ...state.files, "main/old.txt": "5" } };
-  const main = { commit: "c", version: "1.3.0+6" };
-  const builds = { ...state.builds, main };
+test("deletes what an earlier deploy could not delete", () => {
+  const before = { ...state, files: { ...state.files, "main/old.txt": "" } };
 
-  const during = stateDuring(before, { run: 2, builds, files: state.files });
+  const files = wantedFiles(before.builds, before, new Map());
 
-  expect(during.builds["main"]?.commit).toBe("");
-  expect(during.files["main/old.txt"]).toBe("");
+  expect(findChanges(before.files, files).deletions).toEqual(["main/old.txt"]);
+});
+
+test("leaves an incomplete build as it is when it cannot be built again", () => {
+  const builds = {
+    ...state.builds,
+    [login]: { commit: "b", version: "1.3.1+5", incomplete: true as const },
+  };
+  const before = {
+    run: 1,
+    builds,
+    files: { ...state.files, [`${login}/index.html`]: "" },
+  };
+
+  expect(wantedFiles(builds, before, new Map())).toEqual(before.files);
 });
 
 test("lists the builds for the landing page", () => {

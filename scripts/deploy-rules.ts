@@ -4,9 +4,11 @@ import type { Versions } from "../src/landing/versions.ts";
 
 /** One build on the website. */
 interface DeployedBuild {
-  /** The commit it was built from. It is empty if the files could be incomplete. */
+  /** The commit it was built from. */
   commit: string;
   version: string;
+  /** An upload stopped halfway or the build failed, so files could be missing. */
+  incomplete?: true;
 }
 
 /**
@@ -60,7 +62,8 @@ export function findMissingBuilds(builds: Builds, state: State): string[] {
   return Object.keys(builds).filter((folder) => !isDeployed(folder));
 
   function isDeployed(folder: string): boolean {
-    return state.builds[folder]?.commit === builds[folder]?.commit;
+    const old = state.builds[folder];
+    return old?.commit === builds[folder]?.commit && !old?.incomplete;
   }
 }
 
@@ -85,16 +88,18 @@ export function wantedFiles(
   newFiles: ReadonlyMap<string, Files>,
 ): Files {
   const missing = findMissingBuilds(builds, state).filter(
-    (folder) => !newFiles.has(folder),
+    (folder) => !newFiles.has(folder) && !builds[folder]?.incomplete,
   );
   if (missing.length > 0) {
     throw new Error(
       `These builds are missing: ${missing.join(", ")}. Start the deploy again with "Run workflow".`,
     );
   }
-  const kept = Object.entries(state.files).filter(([name]) => {
+  const kept = Object.entries(state.files).filter(([name, checksum]) => {
     const folder = folderOf(name);
-    return folder in builds && !newFiles.has(folder);
+    const build = builds[folder];
+    // In a complete build, a file without a checksum is one that could not be deleted yet.
+    return build && !newFiles.has(folder) && (checksum || build.incomplete);
   });
   return Object.assign(Object.fromEntries(kept), ...newFiles.values());
 }
@@ -124,29 +129,35 @@ function parentFolders(name: string): string[] {
 }
 
 /**
- * The state while the deploy changes files. If it stops halfway, the next one therefore repairs every
- * file that could be incomplete or half deleted, and builds again what these files belong to.
+ * The state while the deploy uploads files. If it stops halfway, the next one therefore repairs every
+ * file that could be incomplete. All builds stay in the state, because the landing page deletes the
+ * data of a branch that is missing in the list.
  */
 export function stateDuring(before: State, after: State): State {
   const { uploads, deletions } = findChanges(before.files, after.files);
-  const uncertain = [...uploads, ...deletions];
-  const incomplete = new Set(
-    uncertain.filter((name) => name !== versionsFile).map(folderOf),
+  const changed = new Set(
+    uploads.filter((name) => name !== versionsFile).map(folderOf),
   );
-  const builds = Object.entries(after.builds).flatMap(([folder, build]) => {
-    if (!incomplete.has(folder)) return [[folder, build] as const];
-    const old = before.builds[folder];
-    // A build that visitors already know must not disappear from the list, or they lose its data.
-    return old ? [[folder, { ...old, commit: "" }] as const] : [];
-  });
-  return {
-    run: after.run,
-    builds: Object.fromEntries(builds),
-    files: {
-      ...before.files,
-      ...Object.fromEntries(uncertain.map((name) => [name, ""])),
-    },
-  };
+  const builds = Object.entries(after.builds).map(
+    ([folder, build]): [string, DeployedBuild] => [
+      folder,
+      changed.has(folder) ? { ...build, incomplete: true } : build,
+    ],
+  );
+  const files = { ...after.files, ...withoutChecksum(uploads) };
+  return stateWith(
+    { ...after, builds: Object.fromEntries(builds), files },
+    deletions,
+  );
+}
+
+/** The state while these files still have to be deleted. */
+export function stateWith(state: State, deletions: readonly string[]): State {
+  return { ...state, files: { ...state.files, ...withoutChecksum(deletions) } };
+}
+
+function withoutChecksum(names: readonly string[]): Files {
+  return Object.fromEntries(names.map((name) => [name, ""]));
 }
 
 /** The list of builds that the landing page reads. */

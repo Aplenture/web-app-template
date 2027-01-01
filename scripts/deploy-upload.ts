@@ -14,6 +14,7 @@ import {
   parseAddress,
   type State,
   stateDuring,
+  stateWith,
   versionsFile,
   wantedFiles,
   websiteName,
@@ -70,31 +71,50 @@ async function deploy(server: Server): Promise<void> {
   sources.set(versionsFile, list);
 
   const after: State = { run, builds, files };
-  const changes = findChanges(before.files, files);
-  const { uploads, deletions, emptyFolders } = changes;
+  const { uploads, deletions, emptyFolders } = findChanges(before.files, files);
   console.log(
     `${uploads.length} files to upload, ${deletions.length} to delete.`,
   );
-  const during = stateDuring(before, after);
-  writeState(during);
-  for (let start = 0; start < uploads.length; start += batchSize) {
-    const batch = uploads.slice(start, start + batchSize);
-    // oxlint-disable-next-line no-await-in-loop -- the order of the files matters
-    await uploadFiles(
-      server,
-      batch.map((name) => ({ name, source: sources.get(name) ?? "" })),
-    );
-    for (const name of batch) during.files[name] = files[name] ?? "";
-    if (start + batchSize < uploads.length) writeState(during);
-  }
+  await upload(server, uploads, sources, stateDuring(before, after));
+  if (deletions.length > 0) writeState(stateWith(after, deletions));
   const refused = await deleteFiles(server, deletions, emptyFolders);
   if (refused.length > 0) {
     console.log(
       `::warning::The server refused to delete something, perhaps because it was already gone. Check it if this was a deleted branch or release: ${refused.join(", ")}`,
     );
   }
-  writeState(after);
+  // After an answer with a 4, the next deploy tries it again. All others are final.
+  if (!refused.some((answer) => answer.startsWith("4"))) writeState(after);
+
+  const incomplete = Object.keys(builds).filter(
+    (folder) => builds[folder]?.incomplete,
+  );
+  if (incomplete.length > 0) {
+    throw new Error(
+      `These builds are incomplete, because they could not be built: ${incomplete.join(", ")}`,
+    );
+  }
   console.log("The website is up to date.");
+}
+
+/** Uploads the files and saves after every batch which ones have arrived. */
+async function upload(
+  server: Server,
+  names: string[],
+  sources: ReadonlyMap<string, string>,
+  state: State,
+): Promise<void> {
+  writeState(state);
+  for (let start = 0; start < names.length; start += batchSize) {
+    const batch = names.slice(start, start + batchSize).map((name) => ({
+      name,
+      source: sources.get(name) ?? "",
+    }));
+    // oxlint-disable-next-line no-await-in-loop -- the order of the files matters
+    await uploadFiles(server, batch);
+    for (const { name, source } of batch) state.files[name] = checksum(source);
+    if (start + batchSize < names.length) writeState(state);
+  }
 }
 
 /** Returns the files of a build and remembers where they are on this machine. */

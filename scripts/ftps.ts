@@ -28,7 +28,7 @@ export async function uploadFiles(
   ]);
 }
 
-/** Returns what the server refused for good, for example because a file was already gone. */
+/** Returns the answers to what the server refused, for example because a file was already gone. */
 export async function deleteFiles(
   server: Server,
   files: string[],
@@ -47,12 +47,7 @@ export async function deleteFiles(
     // The star lets curl go on after a refused command.
     ...commands.map((command) => curlOption("quote", `*${command}`)),
   ]);
-  const refused = answers.split(/\r?\n/u);
-  const later = refused.find((line) => /^4\d\d /u.test(line));
-  if (later !== undefined) {
-    throw new Error(`The server cannot delete a file at the moment: ${later}`);
-  }
-  return refused.filter((line) => /^5\d\d /u.test(line));
+  return answers.split(/\r?\n/u).filter((line) => /^[45]\d\d /u.test(line));
 }
 
 /** The password goes through the standard input, because other programs can see a command line. */

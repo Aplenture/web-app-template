@@ -74,7 +74,10 @@ function buildOf(
     // It has passed CI before. While somebody repeats that run, the list does not contain it.
     ...(kept ? [kept.commit] : []),
   ]);
-  if (commit === undefined) return kept ? [[folder, kept]] : [];
+  if (commit === undefined) {
+    if (!kept) return [];
+    return [[folder, { commit: kept.commit, version: kept.version }]];
+  }
   const buildNumber = Number(git("rev-list", "--count", commit));
   const version = shownVersion(name, releaseVersion(commit), buildNumber);
   return version === undefined ? [] : [[folder, { commit, version }]];

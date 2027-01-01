@@ -205,7 +205,8 @@ variable `DEPLOY` skip it, which costs no computing time.
   A new page therefore never arrives before its files. A page of `main` or a branch that is open during
   a deploy can miss a file that it loads later, until the visitor loads it again. Releases never change.
 - **A build that fails** or takes too long does not stop the others. The website keeps the old one, and the
-  run shows a warning. After ten minutes, the job starts no more builds and leaves the rest to the next
+  run shows a warning. If there is no complete old one, the run fails at the end. The branch stays in
+  `versions.json` in any case, so that visitors keep its data. After ten minutes, the job starts no more builds and leaves the rest to the next
   deploy.
 - **curl** does the upload, because every machine of GitHub has it. It refuses a server without encryption
   or with a wrong certificate, and gets the password through its standard input.

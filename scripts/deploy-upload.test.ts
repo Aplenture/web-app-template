@@ -183,15 +183,28 @@ test("tries a deletion again that the server could not do yet", async () => {
   await deploy(1, first);
   server.busyEnding = "login/index.html";
 
-  const failed = await deploy(2, {}, ["landing", "main"]);
+  const { output, code } = await deploy(2, {}, ["landing", "main"]);
 
-  expect(failed.code).toBe(1);
-  expect(failed.output).toContain("450 Busy");
+  expect(code).toBe(0);
+  expect(output).toContain("450 Busy");
 
   server.busyEnding = undefined;
   await deploy(3, {}, ["landing", "main"]);
 
   expect(Object.keys(website()).join(" ")).not.toContain("login");
+});
+
+test("fails at the end if a build is still incomplete", async () => {
+  const builds = { ...first, "branches/1.3.2-menu": {} };
+  const { output, code } = await deploy(1, builds, [], {
+    incomplete: "branches/1.3.2-menu",
+  });
+
+  expect(code).toBe(1);
+  expect(output).toContain("branches/1.3.2-menu");
+  expect(website()["main/index.html"]).toBe("main 1");
+  // The landing page would delete the data of a branch that is missing here.
+  expect(website()["versions.json"]).toContain("1.3.2-menu");
 });
 
 test("does not upload again what has arrived before a failure", async () => {
@@ -211,7 +224,7 @@ test("does not upload again what has arrived before a failure", async () => {
 });
 
 test("sends no password to a server without a valid certificate", async () => {
-  const { output, code } = await deploy(1, first, [], "");
+  const { output, code } = await deploy(1, first, [], { trusted: "" });
 
   expect(code).toBe(1);
   expect(output).toContain("certificate");
@@ -234,12 +247,13 @@ async function deploy(
   run: number,
   newBuilds: Record<string, Record<string, string>>,
   unchanged: string[] = [],
-  trusted = certificate,
+  { trusted = certificate, incomplete = "" } = {},
 ): Promise<{ code: number; output: string }> {
   const target = mkdtempSync(path.join(folder, "website-"));
-  const plan: Record<string, { commit: string; version: string }> = {};
+  const plan: Record<string, object> = {};
   for (const [name, files] of Object.entries(newBuilds)) {
-    plan[name] = { commit: `${run}`, version: `${name} of run ${run}` };
+    const build = { commit: `${run}`, version: `${name} of run ${run}` };
+    plan[name] = name === incomplete ? { ...build, incomplete: true } : build;
     for (const [file, content] of Object.entries(files)) {
       const destination = path.join(target, name, file);
       mkdirSync(path.dirname(destination), { recursive: true });

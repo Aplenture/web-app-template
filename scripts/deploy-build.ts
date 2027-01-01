@@ -25,6 +25,7 @@ const state = readState();
 /** The job on GitHub ends after 30 minutes, and then even the finished builds would be lost. */
 const lastStart = performance.now() + 10 * 60_000;
 const longestCommand = 5 * 60_000;
+const prepared = new Set<string>();
 const temporary = mkdtempSync(path.join(tmpdir(), "deploy-"));
 
 for (const folder of findMissingBuilds(builds, state)) {
@@ -54,9 +55,10 @@ function build(folder: string, commit: string): void {
 /** The landing page and main come from the same commit, so the second one finds it prepared. */
 function checkOut(commit: string): string {
   const source = path.join(temporary, commit);
-  if (!existsSync(path.join(source, "node_modules"))) {
-    git("worktree", "add", "--quiet", "--force", "--detach", source, commit);
+  if (!prepared.has(commit)) {
+    git("worktree", "add", "--quiet", "--detach", source, commit);
     run(source, "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund");
+    prepared.add(commit);
   }
   return source;
 }
@@ -66,6 +68,7 @@ function run(cwd: string, command: string, ...args: string[]): void {
     cwd,
     stdio: "inherit",
     timeout: longestCommand,
+    killSignal: "SIGKILL",
   });
 }
 
@@ -76,9 +79,13 @@ function keepOldBuild(folder: string): void {
   );
   rmSync(path.join(target, folder), { recursive: true, force: true });
   const old = state.builds[folder];
-  if (old) builds[folder] = old;
-  else delete builds[folder];
-  if (!builds[landing] || !builds["main"]) {
+  const planned = builds[folder];
+  if (old) {
+    builds[folder] = old;
+  } else if (folder === landing || folder === "main") {
     throw new Error("The website needs the landing page and main.");
+  } else if (planned) {
+    // It stays in the list, because it is on the website if only the branch deploy-state was lost.
+    builds[folder] = { ...planned, incomplete: true };
   }
 }
