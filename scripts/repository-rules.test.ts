@@ -55,6 +55,7 @@ test.each([
     `- { name: "Deploy #1", uses: someone/deploy@${sha} }`,
   ],
   ["a local action in an unchecked folder", "uses: ./scripts/deploy"],
+  ["a path that leaves the folder", 'uses: "./.github/a b/../../scripts/x"'],
   ["a container", "container: someone/tools"],
   ["every permission", "jobs: { a: { permissions: write-all } }"],
   [
@@ -85,4 +86,6 @@ test("allows write permissions only in single jobs", () => {
   expect(
     findWorkflowProblems(file, `permissions:\n  contents: write\n`),
   ).toHaveLength(1);
+  const commented = "permissions:\n  # Comment\n\n  contents: write\n";
+  expect(findWorkflowProblems(file, commented)).toHaveLength(1);
 });

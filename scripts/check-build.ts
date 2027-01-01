@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { findForeignRequests, firstLoadSize } from "./build-rules.ts";
+import {
+  findForeignRequests,
+  findMissingFiles,
+  firstLoadSize,
+} from "./build-rules.ts";
 
 /** Compressed size of the first load in kB. */
 const limits = { landing: 50, app: 200 };
@@ -11,6 +15,7 @@ const problems = Object.entries(limits).flatMap(([product, limit]) => {
   const tooLarge = `The first load has ${size.toFixed(1)} kB, the limit is ${limit} kB`;
   return [
     ...findForeignRequests(build),
+    ...findMissingFiles(build),
     ...(size > limit ? [tooLarge] : []),
   ].map((problem) => `${product}: ${problem}`);
 });

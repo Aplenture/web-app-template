@@ -43,7 +43,7 @@ const forbiddenInWorkflows: [RegExp, string][] = [
   ],
   [/\bwrite-all\b/u, "write-all gives every permission, name the needed ones"],
   [
-    /^permissions:.*(\n[ \t]+.*)*\bwrite\b/mu,
+    /^permissions:.*(\n([ \t]+.*)?)*?\n[ \t]+.*\bwrite\b|^permissions:.*\bwrite\b/mu,
     "only single jobs may have write permissions",
   ],
 ];
@@ -56,7 +56,7 @@ const writingWorkflows = [
 
 /** Local actions must be in .github, because only that folder is checked. */
 const allowedAction =
-  /^(\.\/\.github\/(?!.*\.\.).*|(actions|github)\/[\w./-]+@[\da-f]{40})$/u;
+  /^(\.\/\.github\/(?!.*\.\.)[\w./-]+|(actions|github)\/[\w./-]+@[\da-f]{40})$/u;
 
 /** Checks a file of GitHub Actions for everything that could expose the FTPS password. */
 export function findWorkflowProblems(file: string, text: string): string[] {
@@ -83,8 +83,8 @@ export function findWorkflowProblems(file: string, text: string): string[] {
 }
 
 function findForbiddenActions(code: string): string[] {
-  return [...code.matchAll(/\buses["']?\s*:\s*["']?([^\s"',}]+)/gu)]
-    .map(([, action = ""]) => action)
+  return [...code.matchAll(/\buses["']?\s*:\s*("[^"]*"|'[^']*'|[^#,}\n]+)/gu)]
+    .map(([, action = ""]) => action.replaceAll(/["']/gu, "").trim())
     .filter((action) => !allowedAction.test(action))
     .map(
       (action) =>

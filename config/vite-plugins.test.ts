@@ -142,6 +142,32 @@ test.each([
     { "a.css": "b{background:url(./node_modules/library/image.svg)}" },
   ],
   [
+    "an inlined picture with options",
+    { "a.css": "b{background:url(library/image.svg?x&inline)}" },
+  ],
+  [
+    "an inlined picture set",
+    { "a.css": 'b{background:image-set("library/image.svg?inline" 1x)}' },
+  ],
+  [
+    "an inlined picture in the page",
+    { "index.html": '<img src="./node_modules/library/image.svg?inline">' },
+  ],
+  [
+    "an inlined picture by address",
+    {
+      "main.js":
+        'console.log(new URL("./node_modules/library/image.svg?inline", import.meta.url));',
+    },
+  ],
+  [
+    "an imported style value",
+    {
+      "main.js": 'import "./m.module.css";',
+      "m.module.css": '@value x from "library/style.css";',
+    },
+  ],
+  [
     "helper code of the bundler",
     {
       "main.js": 'import x from "./old.js"; console.log(x);',

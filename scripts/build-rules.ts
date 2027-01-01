@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 export type Build = ReadonlyMap<string, Buffer>;
 
 const address = String.raw`(?:https?:|wss?:)?\/\/[^\s"'\x60)>]+`;
-const justALink = String.raw`a\b|area\b|link\b[^>]*\brel=["']?(?:canonical|alternate|author|license)\b`;
+const justALink = String.raw`a\b|area\b|link\b(?![^>]*\bstylesheet\b)[^>]*\srel=["']?(?:canonical|alternate|author|license)\b`;
 const loadsFromElsewhere = [
   // HTML: a link for visitors or search engines is fine, a file that the page loads is not.
   String.raw`<(?!${justALink})[a-z][^>]*\s(?:src|srcset|href|data|poster)=["']?${address}`,
@@ -32,6 +32,24 @@ export function findForeignRequests(build: Build): string[] {
     );
 }
 
+/** Vite keeps the address of a file it cannot find, so the file would be missing on the website. */
+export function findMissingFiles(build: Build): string[] {
+  return [...build]
+    .filter(([file]) => file.endsWith(".css"))
+    .flatMap(([file, content]) =>
+      references(file, content.toString("utf8"))
+        .filter((reference) => !/^(data:|#|[a-z]+:|\/\/)/iu.test(reference))
+        .filter(
+          (reference) =>
+            reference.startsWith("/") || !build.has(resolve(file, reference)),
+        )
+        .map(
+          (reference) =>
+            `${file} uses a file that is not in the build: ${reference}`,
+        ),
+    );
+}
+
 /** The compressed size of index.html and everything the browser loads because of it, in bytes. */
 export function firstLoadSize(build: Build): number {
   const pending = ["index.html"];
@@ -42,21 +60,25 @@ export function firstLoadSize(build: Build): number {
     if (!content || loaded.has(file)) continue;
     loaded.add(file);
     size += gzipSync(content).length;
-    pending.push(...referencedFiles(file, content.toString("utf8")));
+    const found = references(file, content.toString("utf8"));
+    pending.push(...found.map((reference) => resolve(file, reference)));
   }
   return size;
 }
 
-function referencedFiles(file: string, text: string): string[] {
+function references(file: string, text: string): string[] {
   const patterns: Record<string, RegExp> = {
     ".html": /\s(?:src|href)=["']([^"']+)/gu,
     ".css": /url\(\s*["']?([^"')]+)/gu,
-    // Static imports only. Files that load on demand are not part of the first load.
-    ".js": /\b(?:from|import)\s*["']([^"']+)/gu,
+    // Static imports and files such as pictures. An import on demand is not part of the first load.
+    ".js": /(?:\b(?:from|import)\s*|\bnew URL\()["'`]([^"'`]+)/gu,
   };
   const pattern = patterns[path.extname(file)];
   if (!pattern) return [];
-  return [...text.matchAll(pattern)].map(([, reference = ""]) =>
-    path.posix.join(path.posix.dirname(file), reference),
-  );
+  return [...text.matchAll(pattern)].map(([, reference = ""]) => reference);
+}
+
+function resolve(file: string, reference: string): string {
+  const target = reference.replace(/[?#].*$/u, "");
+  return path.posix.join(path.posix.dirname(file), target);
 }

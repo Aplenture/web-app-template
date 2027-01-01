@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "vitest";
-import { findForeignRequests, firstLoadSize } from "./build-rules.ts";
+import {
+  findForeignRequests,
+  findMissingFiles,
+  firstLoadSize,
+} from "./build-rules.ts";
 
 function build(files: Record<string, string | Buffer>) {
   return new Map(
@@ -14,6 +18,14 @@ function build(files: Record<string, string | Buffer>) {
 test.each([
   ["index.html", '<script src="https://cdn.example/x.js"></script>'],
   ["index.html", '<link rel="stylesheet" href="https://cdn.example/x.css">'],
+  [
+    "index.html",
+    '<link rel="alternate stylesheet" href="https://cdn.example/x.css">',
+  ],
+  [
+    "index.html",
+    '<link rel="stylesheet" data-rel="canonical" href="https://cdn.example/x.css">',
+  ],
   ["index.html", "<img alt='' src=//cdn.example/x.png>"],
   ["style.css", "body{background:url(https://cdn.example/x.png)}"],
   ["style.css", '@import"https://cdn.example/x.css";'],
@@ -43,7 +55,9 @@ test("the first load includes everything except files that load on demand", () =
     build({
       "index.html":
         '<script src="./assets/main.js"></script><link href="./assets/style.css">',
-      "assets/main.js": 'import"./shared.js";import("./later.js")',
+      "assets/main.js":
+        'import"./shared.js";import("./later.js");new URL(`icon.svg`,import.meta.url)',
+      "assets/icon.svg": randomBytes(1000),
       "assets/shared.js": randomBytes(1000),
       "assets/later.js": randomBytes(1000),
       "assets/style.css": "body{background:url(./image.png)}",
@@ -52,6 +66,18 @@ test("the first load includes everything except files that load on demand", () =
     }),
   );
 
-  expect(size).toBeGreaterThan(2000);
-  expect(size).toBeLessThan(3000);
+  expect(size).toBeGreaterThan(3000);
+  expect(size).toBeLessThan(4000);
+});
+
+test("finds pictures that are missing in the build", () => {
+  const style =
+    "a{b:url(./own.svg#x)}c{d:url(#id)}e{f:url(data:,)}g{h:url(/logo.svg)}i{j:url(./gone.svg)}";
+
+  expect(
+    findMissingFiles(build({ "assets/a.css": style, "assets/own.svg": "" })),
+  ).toEqual([
+    "assets/a.css uses a file that is not in the build: /logo.svg",
+    "assets/a.css uses a file that is not in the build: ./gone.svg",
+  ]);
 });

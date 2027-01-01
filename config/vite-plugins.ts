@@ -62,6 +62,14 @@ export function ownCodeOnly(repository: string): Plugin {
     transform(code, id) {
       const problem = findStyleProblem(code, id);
       if (problem !== undefined) this.error(problem);
+      if (/\bnew\s+URL\([^)]*[?&]inline\b/u.test(code))
+        this.error(inlineProblem);
+    },
+    transformIndexHtml: {
+      order: "pre",
+      handler(html) {
+        if (/[?&]inline\b/u.test(html)) throw new Error(inlineProblem);
+      },
     },
     generateBundle(_options, bundle) {
       const { root } = this.environment.config;
@@ -84,6 +92,9 @@ export function ownCodeOnly(repository: string): Plugin {
   };
 }
 
+const inlineProblem =
+  "An inlined file is not checked for third-party code. Remove the word inline from its address.";
+
 function findStyleProblem(code: string, id: string): string | undefined {
   const ending =
     /\.(css|pcss|postcss|sss|scss|sass|less|styl|stylus)(\?|$)/u.exec(id)?.[1];
@@ -91,12 +102,12 @@ function findStyleProblem(code: string, id: string): string | undefined {
   if (ending !== "css")
     return `Only .css is checked for third-party code, not .${ending}`;
   const style = code.replaceAll(/\/\*.*?\*\//gsu, "");
-  if (/@import\b|\bcomposes\s*:[^;}]*\bfrom\s*["']/iu.test(style)) {
+  if (
+    /@import\b|:import\b|(@value|\bcomposes\s*:)[^;}]*\bfrom\b/iu.test(style)
+  ) {
     return "An imported style sheet is not checked for third-party code. Link it in the HTML page.";
   }
-  return /url\([^)]*\?inline/iu.test(style)
-    ? "An inlined file is not checked for third-party code. Remove ?inline."
-    : undefined;
+  return /[?&]inline\b/u.test(style) ? inlineProblem : undefined;
 }
 
 function isOwnFile(id: string, repository: string): boolean {

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import {
   findForeignLetters,
   findProductionDependencies,
@@ -13,17 +13,25 @@ const listFiles = [
   "--others",
   "--exclude-standard",
 ];
-const files = execFileSync("git", listFiles, { encoding: "utf8" })
+const listed = execFileSync("git", listFiles, { encoding: "utf8" })
   .split("\0")
-  .filter(
-    (file) =>
-      file !== "" && statSync(file, { throwIfNoEntry: false })?.isFile(),
-  );
+  .filter((file) => file !== "");
+const files = listed.filter((file) =>
+  statSync(file, { throwIfNoEntry: false })?.isFile(),
+);
 
 const packageJson: Record<string, unknown> = JSON.parse(
   readFileSync("package.json", "utf8"),
 );
 const problems = findProductionDependencies(packageJson);
+
+for (const file of listed) {
+  const isLink =
+    lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  if (isLink && file.startsWith(".github/")) {
+    problems.push(`${file}: a link could hide an unchecked action`);
+  }
+}
 
 for (const file of files) {
   const content = readFileSync(file);
