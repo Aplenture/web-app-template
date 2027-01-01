@@ -24,7 +24,7 @@ The landing page and the app are separate products in one repository, each with 
 ## Landing page
 
 The landing page finds the builds of the app in `versions.json`, a file in the top folder of the
-website. It is not part of a build, because the deploy writes it. `src/landing/versions.ts` defines its content:
+website. The deploy writes it, so it is not part of a build. `src/landing/versions.ts` defines its content:
 
 ```json
 {
@@ -199,11 +199,14 @@ variable `DEPLOY` skip it, which costs no computing time.
 - **Without reading the server:** the branch `deploy-state` contains every file the deploy has uploaded,
   with its checksum, and the commit of every build. It has a single commit, which is replaced every time.
 - **Every deploy is complete.** It compares everything with GitHub, so the next one repairs a failed one.
-  Before the first upload, the deploy marks all files it is going to change as incomplete.
+  Before the first upload, the deploy marks all files it is going to change as incomplete. While a large
+  upload runs, it saves which ones have arrived.
 - **Order:** first the files that a page loads, then the pages, then `versions.json`, and deletions last.
-  A visitor therefore never gets a page whose files are missing.
-- **A build that fails** does not stop the others. The website keeps the old one, and the run shows a
-  warning.
+  A new page therefore never arrives before its files. A page of `main` or a branch that is open during
+  a deploy can miss a file that it loads later, until the visitor loads it again. Releases never change.
+- **A build that fails** or takes too long does not stop the others. The website keeps the old one, and the
+  run shows a warning. After ten minutes, the job starts no more builds and leaves the rest to the next
+  deploy.
 - **curl** does the upload, because every machine of GitHub has it. It refuses a server without encryption
   or with a wrong certificate, and gets the password through its standard input.
 - **Tests:** the template repository tests the upload against a small FTPS server in

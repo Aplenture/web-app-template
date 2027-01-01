@@ -22,14 +22,19 @@ const [target = ""] = process.argv.slice(2);
 const plan = path.join(target, "plan.json");
 const builds: Builds = JSON.parse(readFileSync(plan, "utf8"));
 const state = readState();
+/** The job on GitHub ends after 30 minutes, and then even the finished builds would be lost. */
+const lastStart = performance.now() + 10 * 60_000;
+const longestCommand = 5 * 60_000;
 const temporary = mkdtempSync(path.join(tmpdir(), "deploy-"));
 
 for (const folder of findMissingBuilds(builds, state)) {
   const commit = builds[folder]?.commit;
   if (commit === undefined || existsSync(path.join(target, folder))) continue;
   try {
+    if (performance.now() > lastStart) throw new Error("The time is over.");
     build(folder, commit);
-  } catch {
+  } catch (error) {
+    console.log(String(error));
     keepOldBuild(folder);
   }
 }
@@ -57,12 +62,18 @@ function checkOut(commit: string): string {
 }
 
 function run(cwd: string, command: string, ...args: string[]): void {
-  execFileSync(command, args, { cwd, stdio: "inherit" });
+  execFileSync(command, args, {
+    cwd,
+    stdio: "inherit",
+    timeout: longestCommand,
+  });
 }
 
 /** One broken branch must not stop the deploy of all others. */
 function keepOldBuild(folder: string): void {
-  console.log(`::warning::${folder} could not be built, so it stays as it is.`);
+  console.log(
+    `::warning::${folder} could not be built, so it stays as it is until the next deploy.`,
+  );
   rmSync(path.join(target, folder), { recursive: true, force: true });
   const old = state.builds[folder];
   if (old) builds[folder] = old;

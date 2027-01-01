@@ -179,6 +179,37 @@ test("finishes the deletions of a deploy that stopped before them", async () => 
   ]);
 });
 
+test("tries a deletion again that the server could not do yet", async () => {
+  await deploy(1, first);
+  server.busyEnding = "login/index.html";
+
+  const failed = await deploy(2, {}, ["landing", "main"]);
+
+  expect(failed.code).toBe(1);
+  expect(failed.output).toContain("450 Busy");
+
+  server.busyEnding = undefined;
+  await deploy(3, {}, ["landing", "main"]);
+
+  expect(Object.keys(website()).join(" ")).not.toContain("login");
+});
+
+test("does not upload again what has arrived before a failure", async () => {
+  const files = Array.from({ length: 150 }, (_, index) => `${index}.txt`);
+  const main = Object.fromEntries(files.map((name) => [name, name]));
+  const builds = { ...first, main };
+  server.brokenEnding = "/index.html";
+  await deploy(1, builds);
+  server.brokenEnding = undefined;
+  server.commands.length = 0;
+
+  const { code } = await deploy(2, builds);
+
+  expect(code).toBe(0);
+  expect(uploadedNames().length).toBeLessThan(100);
+  expect(Object.keys(website())).toHaveLength(150 + 5);
+});
+
 test("sends no password to a server without a valid certificate", async () => {
   const { output, code } = await deploy(1, first, [], "");
 

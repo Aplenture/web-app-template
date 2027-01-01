@@ -4,7 +4,7 @@ import type { Versions } from "../src/landing/versions.ts";
 
 /** One build on the website. */
 interface DeployedBuild {
-  /** The commit it was built from. */
+  /** The commit it was built from. It is empty if the files could be incomplete. */
   commit: string;
   version: string;
 }
@@ -22,7 +22,6 @@ export type Files = Record<string, string>;
 export interface State {
   /** The number of the run on GitHub that wrote it. */
   run: number;
-  /** Only complete builds. */
   builds: Builds;
   /** Every file that could be on the server. */
   files: Files;
@@ -126,25 +125,27 @@ function parentFolders(name: string): string[] {
 
 /**
  * The state while the deploy changes files. If it stops halfway, the next one therefore repairs every
- * file that could be incomplete or half deleted.
+ * file that could be incomplete or half deleted, and builds again what these files belong to.
  */
-export function stateDuring(
-  { uploads, deletions }: Changes,
-  before: Files,
-  after: State,
-): State {
-  const uncertain = [...uploads, ...deletions].map((name) => [name, ""]);
+export function stateDuring(before: State, after: State): State {
+  const { uploads, deletions } = findChanges(before.files, after.files);
+  const uncertain = [...uploads, ...deletions];
   const incomplete = new Set(
-    uploads.filter((name) => name !== versionsFile).map(folderOf),
+    uncertain.filter((name) => name !== versionsFile).map(folderOf),
   );
+  const builds = Object.entries(after.builds).flatMap(([folder, build]) => {
+    if (!incomplete.has(folder)) return [[folder, build] as const];
+    const old = before.builds[folder];
+    // A build that visitors already know must not disappear from the list, or they lose its data.
+    return old ? [[folder, { ...old, commit: "" }] as const] : [];
+  });
   return {
     run: after.run,
-    builds: Object.fromEntries(
-      Object.entries(after.builds).filter(
-        ([folder]) => !incomplete.has(folder),
-      ),
-    ),
-    files: { ...before, ...Object.fromEntries(uncertain) },
+    builds: Object.fromEntries(builds),
+    files: {
+      ...before.files,
+      ...Object.fromEntries(uncertain.map((name) => [name, ""])),
+    },
   };
 }
 

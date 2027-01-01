@@ -81,25 +81,44 @@ test("deletes only folders that are empty afterwards", () => {
 });
 
 test("counts a build as incomplete until all of its files have arrived", () => {
+  const release = { commit: "a", version: "1.3.0" };
+  const builds = {
+    ...withoutLogin,
+    main: { commit: "c", version: "1.3.0+6" },
+    "releases/1.3.0": release,
+  };
   const files = {
     "index.html": "1",
     "versions.json": "9",
     "main/index.html": "8",
+    "releases/1.3.0/index.html": "7",
   };
-  const after = { run: 2, builds: withoutLogin, files };
-  const during = stateDuring(
-    findChanges(state.files, files),
-    state.files,
-    after,
-  );
 
-  expect(Object.keys(during.builds)).toEqual([landing]);
+  const during = stateDuring(state, { run: 2, builds, files });
+
+  expect(during.builds).toEqual({
+    [landing]: withoutLogin[landing],
+    // It stays in the list of builds, but no commit matches it.
+    main: { commit: "", version: "1.3.0+4" },
+  });
   expect(during.files).toEqual({
     "index.html": "1",
     "versions.json": "",
     "main/index.html": "",
+    "releases/1.3.0/index.html": "",
     [`${login}/index.html`]: "",
   });
+});
+
+test("counts a build as incomplete while only old files are left to delete", () => {
+  const before = { ...state, files: { ...state.files, "main/old.txt": "5" } };
+  const main = { commit: "c", version: "1.3.0+6" };
+  const builds = { ...state.builds, main };
+
+  const during = stateDuring(before, { run: 2, builds, files: state.files });
+
+  expect(during.builds["main"]?.commit).toBe("");
+  expect(during.files["main/old.txt"]).toBe("");
 });
 
 test("lists the builds for the landing page", () => {

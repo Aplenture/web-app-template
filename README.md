@@ -84,13 +84,14 @@ by itself: the landing page, `main`, every open branch and every release. It run
 has passed the checks, after a release, and after a branch is deleted. Commits with failed checks never
 get onto the website, and the last good one stays.
 
-| You want to                | Do this                                                              |
-| -------------------------- | -------------------------------------------------------------------- |
-| Start a deploy by hand     | Open **Actions**, **Deploy**, and click **Run workflow** with `main` |
-| Repair a failed deploy     | Nothing. The next one completes it, or you start it by hand          |
-| Remove a branch or release | Delete it on GitHub                                                  |
-| Upload everything again    | Delete the branch `deploy-state`, then start a deploy by hand        |
-| Switch off the deploy      | Delete the variable `DEPLOY`. The website stays as it is             |
+| You want to             | Do this                                                              |
+| ----------------------- | -------------------------------------------------------------------- |
+| Start a deploy by hand  | Open **Actions**, **Deploy**, and click **Run workflow** with `main` |
+| Repair a failed deploy  | Nothing. The next one completes it, or you start it by hand          |
+| Remove a branch         | Delete it on GitHub                                                  |
+| Remove a release        | Delete it on GitHub and then its tag, which starts the deploy        |
+| Upload everything again | Delete the branch `deploy-state`, then start a deploy by hand        |
+| Switch off the deploy   | Delete the variable `DEPLOY`. The website stays as it is             |
 
 Upload everything again after you have changed the web server or its files by hand. The deploy never reads
 the server and does not notice that. Before you delete `deploy-state`, empty the folder of the website,

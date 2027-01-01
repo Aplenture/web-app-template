@@ -28,6 +28,8 @@ export class FtpsTestServer {
   readonly commands: string[] = [];
   /** The upload of files with this ending fails. */
   brokenEnding: string | undefined;
+  /** Files with this ending cannot be deleted at the moment. */
+  busyEnding: string | undefined;
 
   readonly #options: Options;
   readonly #context: SecureContext;
@@ -115,7 +117,10 @@ export class FtpsTestServer {
       this.folders.add(name);
       return "257 Created";
     },
-    DELE: (name) => (this.files.delete(name) ? "250 Deleted" : "550 No file"),
+    DELE: (name) => {
+      if (name.endsWith(this.busyEnding ?? "\0")) return "450 Busy";
+      return this.files.delete(name) ? "250 Deleted" : "550 No file";
+    },
     RMD: (name) => {
       const content = [...this.files.keys(), ...this.folders];
       const isEmpty = !content.some((other) => other.startsWith(`${name}/`));

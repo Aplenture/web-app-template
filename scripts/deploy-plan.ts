@@ -67,8 +67,13 @@ function buildOf(
     "--topo-order",
     `refs/remotes/origin/${name}`,
   );
-  const commit = findNewest(history, [...passedCommits(name), ...alsoAllowed]);
   const kept = state.builds[folder];
+  const commit = findNewest(history, [
+    ...passedCommits(name),
+    ...alsoAllowed,
+    // It has passed CI before. While somebody repeats that run, the list does not contain it.
+    ...(kept ? [kept.commit] : []),
+  ]);
   if (commit === undefined) return kept ? [[folder, kept]] : [];
   const buildNumber = Number(git("rev-list", "--count", commit));
   const version = shownVersion(name, releaseVersion(commit), buildNumber);

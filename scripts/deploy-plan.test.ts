@@ -88,6 +88,27 @@ test("knows the commit that has just passed, even if the list does not", () => {
   });
 });
 
+test("never goes back to an older commit, for example while CI runs again", () => {
+  const builds = {
+    main: { commit: commits["passed"], version: "0.0.0+1" },
+    "branches/0.1.1-login": { commit: commits["login"], version: "0.1.1+3" },
+  };
+  const state = { run: 1, builds, files: {} };
+  writeFileSync(path.join(answers, "0.1.1-login"), `${commits["passed"]}\n`);
+  git("switch", "--quiet", "--orphan", "deploy-state");
+  writeFileSync(path.join(repository, "state.json"), JSON.stringify(state));
+  git("add", "state.json");
+  commit("state");
+  git("push", "--quiet", "origin", "deploy-state");
+
+  const planned = plan().builds;
+
+  expect(planned["branches/0.1.1-login"]).toEqual({
+    commit: commits["login"],
+    version: "0.1.1+3",
+  });
+});
+
 function plan(env: Record<string, string> = {}) {
   const target = mkdtempSync(path.join(folder, "website-"));
   execFileSync(process.execPath, [script, target], {

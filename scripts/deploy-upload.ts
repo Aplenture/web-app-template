@@ -22,6 +22,8 @@ import { readState, writeState } from "./deploy-state.ts";
 import { deleteFiles, type Server, uploadFiles } from "./ftps.ts";
 
 const [target = ""] = process.argv.slice(2);
+/** After every batch, the state is saved, so a large upload that stops can go on from there. */
+const batchSize = 100;
 
 try {
   await deploy(readServer());
@@ -73,15 +75,22 @@ async function deploy(server: Server): Promise<void> {
   console.log(
     `${uploads.length} files to upload, ${deletions.length} to delete.`,
   );
-  writeState(stateDuring(changes, before.files, after));
-  await uploadFiles(
-    server,
-    uploads.map((name) => ({ name, source: sources.get(name) ?? "" })),
-  );
+  const during = stateDuring(before, after);
+  writeState(during);
+  for (let start = 0; start < uploads.length; start += batchSize) {
+    const batch = uploads.slice(start, start + batchSize);
+    // oxlint-disable-next-line no-await-in-loop -- the order of the files matters
+    await uploadFiles(
+      server,
+      batch.map((name) => ({ name, source: sources.get(name) ?? "" })),
+    );
+    for (const name of batch) during.files[name] = files[name] ?? "";
+    if (start + batchSize < uploads.length) writeState(during);
+  }
   const refused = await deleteFiles(server, deletions, emptyFolders);
   if (refused.length > 0) {
     console.log(
-      `The server did not delete everything, perhaps because it was already gone:\n${refused.join("\n")}`,
+      `::warning::The server refused to delete something, perhaps because it was already gone. Check it if this was a deleted branch or release: ${refused.join(", ")}`,
     );
   }
   writeState(after);
