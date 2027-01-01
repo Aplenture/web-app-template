@@ -1,6 +1,6 @@
 /** Prints the link that opens the pull request: npm run pull-request -- <file with title and text> */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { git } from "./git.ts";
 import { pullRequestLink } from "./pull-request-rules.ts";
 
 const file = process.argv[2];
@@ -9,10 +9,6 @@ if (file === undefined) {
   process.exit(1);
 }
 
-const remote = git("remote", "get-url", "origin");
-const branch = git("branch", "--show-current");
+const remote = git("remote", "get-url", "origin").trim();
+const branch = git("branch", "--show-current").trim();
 console.log(pullRequestLink(remote, branch, readFileSync(file, "utf8")));
-
-function git(...args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
-}

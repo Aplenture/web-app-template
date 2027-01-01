@@ -24,6 +24,9 @@ GitHub does not copy settings from the template. You find all of them in your re
 | Actions, General       | Run workflows from fork pull requests                    | Off                                     | Private repositories |
 | Advanced Security      | Dependabot alerts                                        | On                                      | All repositories     |
 
+Keep the title that GitHub proposes for a merge commit, because the next version depends on the branch
+name in it.
+
 Merge commits matter because the other methods write new commits. A branch that builds on another one
 would then end in conflicts.
 

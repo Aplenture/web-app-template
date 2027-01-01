@@ -1,5 +1,4 @@
 /** Turns a fresh copy of the template into a project: npm run setup -- "My App" */
-import { execFileSync } from "node:child_process";
 import {
   existsSync,
   readFileSync,
@@ -8,6 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { format, resolveConfig } from "prettier";
+import { git } from "./git.ts";
 import {
   findNameProblem,
   renameApp,
@@ -62,8 +62,4 @@ async function change(
 /** A folder without a remote repository is not the template. */
 function originUrl(): string {
   return git("config", "--default", "", "--get", "remote.origin.url").trim();
-}
-
-function git(...args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8" });
 }
