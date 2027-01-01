@@ -1,0 +1,73 @@
+/**
+ * Second step of the deploy: node scripts/deploy-build.ts <folder>
+ * Builds everything in plan.json that is missing on the website. Every commit builds itself with its
+ * own tools, so this step runs code of the branches and must never know a password.
+ */
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { type Builds, findMissingBuilds, landing } from "./deploy-rules.ts";
+import { readState } from "./deploy-state.ts";
+import { git } from "./git.ts";
+
+const [target = ""] = process.argv.slice(2);
+const plan = path.join(target, "plan.json");
+const builds: Builds = JSON.parse(readFileSync(plan, "utf8"));
+const state = readState();
+const temporary = mkdtempSync(path.join(tmpdir(), "deploy-"));
+
+for (const folder of findMissingBuilds(builds, state)) {
+  const commit = builds[folder]?.commit;
+  if (commit === undefined || existsSync(path.join(target, folder))) continue;
+  try {
+    build(folder, commit);
+  } catch {
+    keepOldBuild(folder);
+  }
+}
+writeFileSync(plan, JSON.stringify(builds, null, 2));
+
+function build(folder: string, commit: string): void {
+  const product = folder === landing ? "landing" : "app";
+  // The source maps show the original code in the browser. Releases do not have them.
+  const options = product === "app" ? ["--", "--sourcemap"] : [];
+  const source = checkOut(commit);
+  run(source, "npm", "run", `build:${product}`, ...options);
+  cpSync(path.join(source, "dist", product), path.join(target, folder), {
+    recursive: true,
+  });
+}
+
+/** The landing page and main come from the same commit, so the second one finds it prepared. */
+function checkOut(commit: string): string {
+  const source = path.join(temporary, commit);
+  if (!existsSync(path.join(source, "node_modules"))) {
+    git("worktree", "add", "--quiet", "--force", "--detach", source, commit);
+    run(source, "npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund");
+  }
+  return source;
+}
+
+function run(cwd: string, command: string, ...args: string[]): void {
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+}
+
+/** One broken branch must not stop the deploy of all others. */
+function keepOldBuild(folder: string): void {
+  console.log(`::warning::${folder} could not be built, so it stays as it is.`);
+  rmSync(path.join(target, folder), { recursive: true, force: true });
+  const old = state.builds[folder];
+  if (old) builds[folder] = old;
+  else delete builds[folder];
+  if (!builds[landing] || !builds["main"]) {
+    throw new Error("The website needs the landing page and main.");
+  }
+}
