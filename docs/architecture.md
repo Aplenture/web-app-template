@@ -151,7 +151,7 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 ## GitHub Actions
 
 `ci.yml` runs all checks on every push and for pull requests from forks. `release.yml` publishes a
-release. `template-test.yml` exists only in the template and tests the update of a project.
+release.
 
 - **One job**, because GitHub rounds every job up to a full minute and private repositories have a limited
   number of free minutes.
@@ -236,8 +236,8 @@ CI shows a warning if a project changes a file of the template after its setup o
 - **Reviews:** files that are the same in the template need no second review, so `npm run review:scope`
   leaves them out.
 
-Every push in the template creates a project from the last release, updates it and runs its checks
-(`scripts/template-test.ts`). If they fail, `TEMPLATE_CHANGES.md` needs a new entry, or the change has to
+`template-test.yml` exists only in the template. On every push, it creates a project from the last
+release, updates it and runs its checks. If they fail, `TEMPLATE_CHANGES.md` needs a new entry, or the change has to
 stay compatible.
 
 Dependabot runs only in the template. Once a month, it opens at most two pull requests, one for the dev

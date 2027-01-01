@@ -126,7 +126,22 @@ function applyDifference(base: string): string[] {
   );
   const conflicts = gitLines("diff", "--name-only", "--diff-filter=U");
   if (status !== 0 && conflicts.length === 0) throw new Error(stderr);
-  return conflicts;
+  const moved = findMovedFiles(before, after);
+  return conflicts.map((file) => {
+    const target = moved.get(file);
+    return target ? `${file} (the template has moved it to ${target})` : file;
+  });
+}
+
+/** Git does not carry a change of the project over to the new place, so the output has to name it. */
+function findMovedFiles(before: string, after: string): Map<string, string> {
+  const options = ["--find-renames", "--diff-filter=R", "--name-status"];
+  return new Map(
+    gitLines("diff", ...options, before, after).map((line) => {
+      const [, from = "", to = ""] = line.split("\t");
+      return [from, to];
+    }),
+  );
 }
 
 /** Commits a version of the template the way a project would contain it. No branch gets this commit. */

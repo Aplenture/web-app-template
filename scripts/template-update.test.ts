@@ -139,6 +139,19 @@ test("never follows a file that the project has moved", () => {
   expect(read("src/app/code.ts")).toBe(moved);
 });
 
+test("names the new place of a file that the template has moved", () => {
+  git("template", "mv", "src/core/code.ts", "src/core/moved.ts");
+  commit("template", "Version 1.5.0");
+  git("template", "tag", "v1.5.0");
+  write("project", { "src/core/code.ts": `${read("src/core/code.ts")}own\n` });
+  commit("project", "Change a file of the template");
+  git("project", "push", "--quiet", "origin", "main");
+
+  expect(update().output).toContain(
+    "Conflicts:\nsrc/core/code.ts (the template has moved it to src/core/moved.ts)\n",
+  );
+});
+
 test("starts from the last version if the first commit is unknown", () => {
   write("project", { ".template.json": '{ "version": "1.3.0" }' });
   git("project", "switch", "--quiet", "--orphan", "other");

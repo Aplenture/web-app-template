@@ -18,6 +18,8 @@ Version given by the project owner: $ARGUMENTS. Without one, it is the newest.
      `git diff HEAD -- <file>` and `git diff <base>..refs/template/v<version> -- <file>`. The script
      prints `<base>`.
    - A file that the project has deleted on purpose stays deleted.
+   - If the script says that the template has moved a file, make the change of the project in the new
+     place, and delete the old file.
    - If the project needs its own change in a file of the template, tell the project owner that it
      belongs in the template.
 4. **Install.** Run `npm install`. It completes `package-lock.json`, so never edit that file yourself.
