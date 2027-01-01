@@ -24,6 +24,10 @@ GitHub does not copy settings from the template. You find all of them in your re
 | Actions, General       | Run workflows from fork pull requests                    | Off                                     | Private repositories |
 | Advanced Security      | Dependabot alerts                                        | On                                      | All repositories     |
 
+For the actions permissions, choose **Allow (your name), and select non-(your name), actions and reusable
+workflows**. Then check only **Allow actions created by GitHub** below it, and save. GitHub shows the
+settings for forks only in the kind of repository that the table names.
+
 Keep the title that GitHub proposes for a merge commit, because the next version depends on the branch
 name in it.
 

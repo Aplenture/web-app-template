@@ -14,9 +14,12 @@ Name given by the project owner: $ARGUMENTS
    - Every other setting in `app.config.ts`. `src/core/settings.ts` explains them.
    - What the app does, in one or two sentences, and who uses it.
    - Special terms that the code and the texts should use.
-2. **Run the script.** Create a branch with `npm run branch -- setup` and run `npm ci`, then `npm run setup -- "<name>"`. It sets the name, resets
-   the version to 0.0.0, renames the license of the template, writes `.template.json`, and removes the
-   files that only the template needs, including this skill.
+2. **Run the script.** Create the branch with `git switch -c 0.0.1-setup`, only this once without
+   `npm run branch`. That would take the version of the template, and then the first branch after a
+   release of the project could start at 2 instead of 1. Run `npm ci`, then
+   `npm run setup -- "<name>"`. It sets the name, resets the version to 0.0.0, renames the license of
+   the template, writes `.template.json`, and removes the files that only the template needs,
+   including this skill.
 3. **Set the rest.** Enter the other answers in `app.config.ts`.
 4. **Replace `CLAUDE.md`.** The current content describes the template. Write only facts about this
    project, in fewer than 60 lines:
