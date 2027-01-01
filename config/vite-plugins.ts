@@ -36,21 +36,32 @@ export function background(repository: string, file: string): Plugin {
   };
 }
 
-/** Adds src/core/dev-mode.ts to the page. The development server has no builds and does not need it. */
-export function devMode(): Plugin {
+/**
+ * Adds src/core/dev-mode.ts to the page. The development server has no builds and does not need it.
+ * It has to come before contentSecurityPolicy, whose line must be the first in the page.
+ */
+export function devMode(repository: string): Plugin {
+  const file = path.join(repository, "src/core/dev-mode.ts");
   return {
     name: "template:dev-mode",
     apply: "build",
-    transformIndexHtml: {
-      order: "pre",
-      handler: () => [
+    // As a script in the HTML page, it would become part of the code of the app. Files that the app
+    // shares with code it loads on demand would then run first.
+    buildStart() {
+      this.emitFile({ type: "chunk", id: file, name: "dev-mode" });
+    },
+    transformIndexHtml(_html, { bundle = {} }) {
+      const script = Object.values(bundle).find(
+        (output) => output.type === "chunk" && output.facadeModuleId === file,
+      );
+      if (!script) throw new Error("The build has no file for dev-mode.ts.");
+      return [
         {
           tag: "script",
-          attrs: { type: "module", src: "../core/dev-mode.ts" },
-          // It has to run before the code of the app.
+          attrs: { type: "module", src: `./${script.fileName}` },
           injectTo: "head-prepend",
         },
-      ],
+      ];
     },
   };
 }

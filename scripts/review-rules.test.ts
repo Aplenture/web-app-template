@@ -37,6 +37,7 @@ test.each([
   ["the unused code", [{ file: "knip.json", lines: 1 }], "high"],
   ["the linter", [{ file: ".oxlintrc.json", lines: 1 }], "high"],
   ["stored data", [{ file: "src/core/storage.ts", lines: 1 }], "high"],
+  ["the name of a build", [{ file: "src/core/build.ts", lines: 1 }], "high"],
 ])("finds the level for %s", (_name, changes, level) => {
   expect(reviewLevel(changes)).toBe(level);
 });

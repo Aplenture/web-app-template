@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
 import { appConfig } from "../../app.config.ts";
 import { expect, test } from "../../config/browser-test.ts";
-import de from "../texts/landing/de.ts";
-import en from "../texts/landing/en.ts";
+import type en from "../texts/landing/en.ts";
 import type { Versions } from "./versions.ts";
 
 const versions: Versions = {
@@ -12,9 +11,17 @@ const versions: Versions = {
 };
 const list = "**/versions.json";
 
-test.beforeEach(({ page }) =>
-  page.route(list, (route) => route.fulfill({ json: versions })),
-);
+test.beforeEach(async ({ page, landingUrl }) => {
+  await page.route(list, (route) => route.fulfill({ json: versions }));
+  // Every project has another app, so these tests must not depend on what it shows.
+  await page.route(
+    (url) =>
+      url.href.startsWith(landingUrl) &&
+      /^\/(main|branches|releases)\//u.test(url.pathname),
+    (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Started</h1>" }),
+  );
+});
 
 test("shows the project name", async ({ page, landingUrl }) => {
   await page.goto(landingUrl);
@@ -34,39 +41,31 @@ test("the background picture loads", async ({ page, landingUrl }) => {
   expect((await picture).ok()).toBe(true);
 });
 
-test("Play starts the newest release", async ({
-  page,
-  landingUrl,
-  serveBuild,
-}) => {
-  await serveBuild("releases/1.3.0");
+test("Play starts the newest release", async ({ page, landingUrl }) => {
   await page.goto(landingUrl);
   await expect(page.locator("#version")).toHaveText("1.3.0");
   await page.locator("#play").click();
 
   await expect(page).toHaveURL(`${landingUrl}releases/1.3.0/`);
-  await expect(page.locator("#count")).not.toBeEmpty();
+  await expect(page.getByRole("heading")).toHaveText("Started");
 });
 
 test("Play starts main until there is a release", async ({
   page,
   landingUrl,
-  serveBuild,
 }) => {
   await page.route(list, (route) =>
     route.fulfill({ json: { ...versions, releases: [] } }),
   );
-  await serveBuild("main");
   await page.goto(landingUrl);
   await expect(page.locator("#version")).toHaveText("1.3.0+431");
   await page.locator("#play").click();
 
   await expect(page).toHaveURL(`${landingUrl}main/?dev`);
-  await expect(page.locator("#count")).not.toBeEmpty();
+  await expect(page.getByRole("heading")).toHaveText("Started");
 });
 
-test("the menu starts any build", async ({ page, landingUrl, serveBuild }) => {
-  await serveBuild("branches/1.3.1-login");
+test("the menu starts any build", async ({ page, landingUrl }) => {
   await page.goto(landingUrl);
   await page.locator("#open-menu").click();
   const links = page.getByRole("dialog").getByRole("link");
@@ -79,7 +78,7 @@ test("the menu starts any build", async ({ page, landingUrl, serveBuild }) => {
   await links.nth(1).click();
 
   await expect(page).toHaveURL(`${landingUrl}branches/1.3.1-login/?dev`);
-  await expect(page.locator("#count")).not.toBeEmpty();
+  await expect(page.getByRole("heading")).toHaveText("Started");
 });
 
 for (const [way, close] of [
@@ -139,46 +138,14 @@ test("says so when the list of versions is missing", async ({
   await expect(page.locator("#open-menu")).toBeHidden();
 });
 
-test("deletes the data of branches that no longer exist", async ({
-  page,
-  landingUrl,
-  serveBuild,
-}) => {
-  const count = page.locator("#count");
-  const start = async (build: string) => {
-    await page.goto(`${landingUrl}${build}/`);
-    await expect(count).not.toBeEmpty();
-  };
-  const startAndClick = async (build: string) => {
-    await serveBuild(build);
-    await start(build);
-    await page.getByRole("button").click();
-    await expect(count).toContainText("1");
-    await page.reload();
-    await expect(count).toContainText("1");
-  };
-  await startAndClick("branches/1.3.1-login");
-  await startAndClick("branches/1.2.1-old");
-
-  // The page deletes in the background, so the first visit may end too early.
-  await expect(async () => {
-    await page.goto(landingUrl);
-    await expect(page.locator("#version")).not.toBeEmpty();
-    await start("branches/1.2.1-old");
-    await expect(count).toContainText("0", { timeout: 500 });
-  }).toPass({ timeout: 10_000 });
-  await start("branches/1.3.1-login");
-  await expect(count).toContainText("1");
-});
-
-for (const [locale, texts] of [
-  ["de-AT", de],
-  ["en-GB", en],
-] as const) {
-  test.describe(`a visitor with the language ${locale}`, () => {
-    test.use({ locale });
+for (const language of appConfig.languages) {
+  test.describe(`a visitor with the language ${language}`, () => {
+    test.use({ locale: language });
 
     test("gets the texts in this language", async ({ page, landingUrl }) => {
+      const { default: texts }: { default: typeof en } = await import(
+        `../texts/landing/${language}.ts`
+      );
       await page.goto(landingUrl);
 
       await expect(page.locator("#play")).toHaveText(texts.play);

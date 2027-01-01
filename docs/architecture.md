@@ -49,9 +49,10 @@ website. It is not part of a build. `src/landing/versions.ts` defines its conten
 ## Development functions
 
 `main` and branches run with `?dev` in the address. The menu links contain it, and the build adds
-`src/core/dev-mode.ts` to the page of the app, which completes an address without it. It runs before the
-code of the app and does not load the page again. The app needs no code for this, and the folder on the
-website decides, so the same build behaves correctly as a branch and as a release.
+`src/core/dev-mode.ts` to the page of the app, which completes an address without it. It is a file of
+its own, so that it runs before all code of the app, and it does not load the page again. The app needs
+no code for this, and the folder on the website decides, so the same build behaves correctly as a branch
+and as a release.
 
 ## Settings
 
