@@ -1,0 +1,124 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { build } from "vite";
+import { expect, test } from "vitest";
+import {
+  noIndex,
+  ownCodeOnly,
+  ownPreloadHelper,
+  projectName,
+} from "./vite-plugins.ts";
+
+/** Builds a small website from files in a temporary folder. */
+async function buildSite(files: Record<string, string>) {
+  const root = mkdtempSync(path.join(tmpdir(), "template-build-"));
+  const page =
+    '<script type="module" src="./main.js"></script><link rel="stylesheet" href="./a.css">';
+  const site = { "index.html": page, "main.js": "", "a.css": "", ...files };
+  for (const [name, content] of Object.entries(site)) {
+    mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    writeFileSync(path.join(root, name), content);
+  }
+  const result = await build({
+    root,
+    base: "./",
+    configFile: false,
+    logLevel: "silent",
+    build: {
+      write: false,
+      modulePreload: { polyfill: false },
+      cssCodeSplit: false,
+    },
+    worker: { format: "es", plugins: () => [ownCodeOnly(root)] },
+    plugins: [
+      projectName('A & "B"'),
+      noIndex(),
+      ownPreloadHelper(),
+      ownCodeOnly(root),
+    ],
+  });
+  const content = (ending: string) =>
+    [result]
+      .flat()
+      .flatMap((item) => ("output" in item ? item.output : []))
+      .filter((file) => file.fileName.endsWith(ending))
+      .map((file) =>
+        file.type === "chunk" ? file.code : file.source.toString(),
+      )
+      .join("\n");
+  return {
+    html: content(".html"),
+    css: content(".css"),
+    javascript: content(".js"),
+  };
+}
+
+const library = {
+  "node_modules/library/package.json":
+    '{ "name": "library", "main": "index.js" }',
+  "node_modules/library/index.js": "export const value = 1;",
+  "node_modules/library/style.css": "b{color:red}",
+  "node_modules/library/image.svg": "<svg/>",
+};
+
+test("fills in the project name and the line for search engines", async () => {
+  const { html } = await buildSite({
+    "index.html": "<title>%PROJECT_NAME%</title>",
+    "main.js": "",
+  });
+
+  expect(html).toContain("<title>A &amp; &quot;B&quot;</title>");
+  expect(html).toContain('<meta name="robots" content="noindex">');
+});
+
+test("loads files on demand without code from Vite", async () => {
+  const { html, css, javascript } = await buildSite({
+    "main.js": 'import("./later.js").then((later) => console.log(later.text));',
+    "later.js": 'import "./later.css"; export const text = "later";',
+    "later.css": "b{color:red}",
+  });
+
+  expect(javascript).toContain("import(`./later");
+  expect(javascript).not.toContain("modulepreload");
+  // Styles of files that load on demand are in the one style sheet that the page links.
+  expect(html).toContain('rel="stylesheet"');
+  expect(css).toContain("color:red");
+  expect(javascript.length).toBeLessThan(300);
+});
+
+test.each([
+  [
+    "a package",
+    { "main.js": 'import { value } from "library"; console.log(value);' },
+  ],
+  [
+    "a package in a worker",
+    {
+      "main.js":
+        'new Worker(new URL("./worker.js", import.meta.url), { type: "module" });',
+      "worker.js": 'import { value } from "library"; postMessage(value);',
+    },
+  ],
+  ["a style sheet of a package", { "main.js": 'import "library/style.css";' }],
+  ["an imported style sheet", { "a.css": '@import "library/style.css";' }],
+  [
+    "a picture of a package",
+    { "a.css": "b{background:url(library/image.svg)}" },
+  ],
+  [
+    "a picture by path",
+    { "a.css": "b{background:url(./node_modules/library/image.svg)}" },
+  ],
+  [
+    "helper code of the bundler",
+    {
+      "main.js": 'import x from "./old.js"; console.log(x);',
+      "old.js": "module.exports = 1;",
+    },
+  ],
+])("refuses %s", async (_name, files) => {
+  await expect(buildSite({ ...library, ...files })).rejects.toThrow(
+    /not from this repository|not checked for third-party|only use files of this repository/u,
+  );
+});

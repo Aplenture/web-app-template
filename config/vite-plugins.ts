@@ -1,0 +1,135 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import type { Plugin } from "vite";
+
+const preloadHelperId = "\0vite/preload-helper.js";
+/** Vite calls the second function when the build moves the first use of a file into the import. */
+const preloadHelper = `
+export const __vitePreload = (load) => load();
+export const __vitePreloadThunk = (load) => load().then((use) => use());
+`;
+
+/** Replaces %PROJECT_NAME% in the HTML pages. */
+export function projectName(name: string): Plugin {
+  const escaped = name
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+  return {
+    name: "template:project-name",
+    transformIndexHtml: (html) =>
+      html.replaceAll("%PROJECT_NAME%", () => escaped),
+  };
+}
+
+/** Asks search engines not to list an app build. Only the landing page may appear there. */
+export function noIndex(): Plugin {
+  return {
+    name: "template:no-index",
+    transformIndexHtml: () => [
+      {
+        tag: "meta",
+        attrs: { name: "robots", content: "noindex" },
+        injectTo: "head",
+      },
+    ],
+  };
+}
+
+/**
+ * Vite adds about 2 kB of its own code to a build that loads files on demand. Production code must
+ * not contain third-party code, so two lines of the template take its place.
+ */
+export function ownPreloadHelper(): Plugin {
+  return {
+    name: "template:own-preload-helper",
+    apply: "build",
+    enforce: "pre",
+    load: (id) => (id === preloadHelperId ? preloadHelper : undefined),
+  };
+}
+
+/** Fails the build if it contains a file that does not come from the repository. */
+export function ownCodeOnly(repository: string): Plugin {
+  return {
+    name: "template:own-code-only",
+    apply: "build",
+    enforce: "pre",
+    // Files that a style sheet refers to never become modules, so they need their own check.
+    transform(code, id) {
+      const problem = /\.css(\?|$)/u.test(id)
+        ? findStyleProblem(code, id, repository)
+        : undefined;
+      if (problem !== undefined) this.error(problem);
+    },
+    generateBundle(_options, bundle) {
+      // Only the finished files list helper code of the bundler, and they leave out unused modules.
+      const finished = Object.values(bundle).flatMap((file) =>
+        file.type === "chunk" ? file.moduleIds : [],
+      );
+      const foreign = [
+        ...new Set([...this.getModuleIds(), ...finished]),
+      ].filter((id) => id !== preloadHelperId && !isOwnFile(id, repository));
+      if (foreign.length > 0) {
+        const list = foreign.map((id) => id.replace("\0", "")).join("\n  ");
+        this.error(
+          `The build contains code that is not from this repository:\n  ${list}`,
+        );
+      }
+    },
+  };
+}
+
+function findStyleProblem(
+  code: string,
+  id: string,
+  repository: string,
+): string | undefined {
+  const style = code.replaceAll(/\/\*.*?\*\//gsu, "");
+  if (/@import\b/iu.test(style)) {
+    return "@import is not checked for third-party code. Link the style sheet in the HTML page.";
+  }
+  const urls = [...style.matchAll(/url\(\s*["']?([^"')]+)/giu)].map(
+    ([, url = ""]) => url,
+  );
+  const foreign = urls.find((url) => {
+    const isOwn =
+      url.startsWith(".") &&
+      isOwnFile(path.resolve(path.dirname(id), url), repository);
+    return !isOwn && !/^(data:|#)/u.test(url);
+  });
+  return foreign === undefined
+    ? undefined
+    : `A style sheet may only use files of this repository, by relative path: ${foreign}`;
+}
+
+function isOwnFile(id: string, repository: string): boolean {
+  const relative = path.relative(repository, id);
+  const outside = relative.startsWith("..") || path.isAbsolute(relative);
+  return (
+    !id.startsWith("\0") &&
+    !outside &&
+    !relative.split(path.sep).includes("node_modules")
+  );
+}
+
+/** Adds the license of the template to the website, because MIT requires it in every copy. */
+export function templateLicense(repository: string): Plugin {
+  return {
+    name: "template:license",
+    apply: "build",
+    generateBundle() {
+      // A project keeps the license of the template under this name, next to a license of its own.
+      const renamed = path.join(repository, "LICENSE-TEMPLATE");
+      const file = existsSync(renamed)
+        ? renamed
+        : path.join(repository, "LICENSE");
+      const source = readFileSync(file, "utf8");
+      this.emitFile({
+        type: "asset",
+        fileName: "LICENSE-TEMPLATE.txt",
+        source,
+      });
+    },
+  };
+}
