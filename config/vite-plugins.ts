@@ -37,6 +37,44 @@ export function noIndex(): Plugin {
 }
 
 /**
+ * Lets the browser block everything that does not come from the own website, and code inside the
+ * page. It is only in the builds, because the development server of Vite needs such code.
+ */
+export function contentSecurityPolicy(servers: readonly string[]): Plugin {
+  const invalid = servers.find((server) => !isServerAddress(server));
+  if (invalid !== undefined) {
+    throw new Error(
+      `app.config.ts: "${invalid}" must look like https://api.example.com, without a path`,
+    );
+  }
+  const content = [
+    "default-src 'self'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    ["connect-src 'self'", ...servers].join(" "),
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+  ].join("; ");
+  return {
+    name: "template:content-security-policy",
+    apply: "build",
+    // It applies only to what follows in the page, so it has to be first.
+    transformIndexHtml: () => [
+      {
+        tag: "meta",
+        attrs: { "http-equiv": "Content-Security-Policy", content },
+        injectTo: "head-prepend",
+      },
+    ],
+  };
+}
+
+function isServerAddress(server: string): boolean {
+  return /^(https|wss):\/\/[a-z\d.-]+(:\d+)?$/u.test(server);
+}
+
+/**
  * Vite adds about 2 kB of its own code to a build that loads files on demand. Production code must
  * not contain third-party code, so two lines of the template take its place.
  */

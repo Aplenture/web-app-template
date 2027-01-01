@@ -29,4 +29,22 @@ separate website with its own build.
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
+## What a build may load
+
 Third-party code is allowed only as a dev dependency. A build that contains any fails.
+
+Every build of the landing page and the app also contains a content security policy. With it, the
+browser blocks everything that does not come from your own website. The build adds it, so it is not in
+your `index.html`. This means for your app:
+
+- **Servers:** if the app needs an API, add its address to `servers` in `app.config.ts`, for example
+  `"https://api.example.com"`.
+- **Scripts and styles:** put them into files. `<script>` and `<style>` blocks, `onclick` and `style`
+  attributes in the HTML page, and `eval` are blocked. Setting `element.style` in code works.
+- **Pictures, sound and video:** files of the website and content created by the app itself work.
+
+The policy is not active in `npm run dev`. The browser tests run against the real builds and fail if
+the browser blocks something.
+
+Every build of the app also asks search engines not to list it. The landing page does not, so that
+people can find it.

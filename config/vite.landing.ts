@@ -1,4 +1,7 @@
 import { productConfig, repository } from "./vite.shared.ts";
-import { templateLicense } from "./vite-plugins.ts";
+import { contentSecurityPolicy, templateLicense } from "./vite-plugins.ts";
 
-export default productConfig("landing", [templateLicense(repository)]);
+export default productConfig("landing", [
+  templateLicense(repository),
+  contentSecurityPolicy([]),
+]);

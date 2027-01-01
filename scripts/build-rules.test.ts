@@ -50,6 +50,15 @@ test("allows links and namespaces", () => {
   expect(findForeignRequests(files)).toEqual([]);
 });
 
+test("allows requests to the servers of the project only", () => {
+  const files = build({
+    "main.js":
+      "fetch(`https://api.example/x`);fetch(`https://api.example.evil/x`)",
+  });
+
+  expect(findForeignRequests(files, ["https://api.example"])).toHaveLength(1);
+});
+
 test("the first load includes everything except files that load on demand", () => {
   const size = firstLoadSize(
     build({

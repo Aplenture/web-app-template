@@ -19,17 +19,26 @@ const loadsFromElsewhere = [
 ].map((pattern) => new RegExp(pattern, "giu"));
 
 /** The browser tests watch all requests as well, which covers addresses composed at run time. */
-export function findForeignRequests(build: Build): string[] {
+export function findForeignRequests(
+  build: Build,
+  servers: readonly string[] = [],
+): string[] {
+  const allowed = servers.map(
+    (server) => new RegExp(`${server.replaceAll(".", "\\.")}(?![\\w.:-])`, "u"),
+  );
   return [...build]
     .filter(([file]) => /\.(html|css|js|svg)$/u.test(file))
-    .flatMap(([file, content]) =>
-      loadsFromElsewhere.flatMap((pattern) =>
-        [...content.toString("utf8").matchAll(pattern)].map(
-          ([match]) =>
+    .flatMap(([file, content]) => {
+      const text = content.toString("utf8");
+      return loadsFromElsewhere
+        .flatMap((pattern) => [...text.matchAll(pattern)])
+        .map(([match]) => match)
+        .filter((match) => !allowed.some((server) => server.test(match)))
+        .map(
+          (match) =>
             `${file} loads from another website: ${match.slice(0, 200)}`,
-        ),
-      ),
-    );
+        );
+    });
 }
 
 /** Vite keeps the address of a file it cannot find, so the file would be missing on the website. */

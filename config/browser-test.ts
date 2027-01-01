@@ -1,4 +1,5 @@
 import { test as base, expect } from "@playwright/test";
+import { appConfig } from "../app.config.ts";
 import { appUrl, landingUrl } from "./playwright.ts";
 
 interface Fixtures {
@@ -14,13 +15,15 @@ export const test = base.extend<Fixtures>({
   cleanPage: [
     async ({ context }, use) => {
       const problems: string[] = [];
-      const ownOrigins = new Set(
-        [landingUrl, appUrl].map((url) => new URL(url).origin),
+      const allowedOrigins = new Set(
+        [landingUrl, appUrl, ...appConfig.servers].map(
+          (url) => new URL(url).origin,
+        ),
       );
 
       context.on("request", (request) => {
         const { origin, protocol } = new URL(request.url());
-        if (protocol.startsWith("http") && !ownOrigins.has(origin)) {
+        if (protocol.startsWith("http") && !allowedOrigins.has(origin)) {
           problems.push(`Request to another website: ${request.url()}`);
         }
       });

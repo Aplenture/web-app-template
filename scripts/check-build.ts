@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { appConfig } from "../app.config.ts";
 import {
   findForeignRequests,
   findMissingFiles,
@@ -14,7 +15,7 @@ const problems = Object.entries(limits).flatMap(([product, limit]) => {
   const size = firstLoadSize(build) / 1000;
   const tooLarge = `The first load has ${size.toFixed(1)} kB, the limit is ${limit} kB`;
   return [
-    ...findForeignRequests(build),
+    ...findForeignRequests(build, product === "app" ? appConfig.servers : []),
     ...findMissingFiles(build),
     ...(size > limit ? [tooLarge] : []),
   ].map((problem) => `${product}: ${problem}`);

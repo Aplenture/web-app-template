@@ -4,6 +4,7 @@ import path from "node:path";
 import { build } from "vite";
 import { expect, test } from "vitest";
 import {
+  contentSecurityPolicy,
   noIndex,
   ownCodeOnly,
   ownPreloadHelper,
@@ -37,6 +38,7 @@ async function buildSite(files: Record<string, string>) {
     plugins: [
       projectName('A & "B"'),
       noIndex(),
+      contentSecurityPolicy(["https://api.example.com"]),
       ownPreloadHelper(),
       ownCodeOnly(root),
     ],
@@ -73,6 +75,29 @@ test("fills in the project name and the line for search engines", async () => {
 
   expect(html).toContain("<title>A &amp; &quot;B&quot;</title>");
   expect(html).toContain('<meta name="robots" content="noindex">');
+});
+
+test("puts the content security policy before everything that it has to cover", async () => {
+  const { html } = await buildSite({
+    "index.html":
+      '<head><script type="module" src="./main.js"></script></head>',
+    "main.js": "console.log(1);",
+  });
+
+  expect(html).toContain("connect-src &#39;self&#39; https://api.example.com;");
+  expect(html.indexOf("Content-Security-Policy")).toBeLessThan(
+    html.indexOf("<script"),
+  );
+});
+
+test.each([
+  "https://api.example.com/path",
+  "http://api.example.com",
+  "https://*",
+  "https://a.example; script-src *",
+  "api.example.com",
+])("refuses the server address %s", (server) => {
+  expect(() => contentSecurityPolicy([server])).toThrow("must look like");
 });
 
 test("loads files on demand without code from Vite", async () => {
