@@ -3,15 +3,17 @@
 /** GitHub refuses longer addresses. */
 const maxLength = 8000;
 
+/** With or without user name and port, such as git@github.com:owner/app.git. */
+const githubAddress =
+  /^(?:\w+:\/\/)?(?:[^@/]+@)?(?:ssh\.)?github\.com(?::\d+(?=\/))?[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/u;
+
 /** The first line of the text is the title, the rest is the description. */
 export function pullRequestLink(
   remote: string,
   branch: string,
   text: string,
 ): string {
-  const repository = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/u.exec(
-    remote,
-  )?.[1];
+  const repository = githubAddress.exec(remote)?.[1];
   if (repository === undefined)
     throw new Error(`"${remote}" is not a repository on GitHub`);
 

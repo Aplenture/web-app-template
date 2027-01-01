@@ -15,8 +15,12 @@ const smallChange = 50;
 const harmless =
   /\.(md|css)$|\.(test|e2e)\.ts$|^src\/texts\/|^LICENSE|^package-lock\.json$/u;
 
-/** A mistake in these files can expose the password, publish wrong files or destroy stored data. */
-const sensitive = /^(\.github|\.githooks|scripts)\/|^src\/core\/.*storage/u;
+/**
+ * A mistake in these files can expose the password, publish wrong files, destroy stored data, or
+ * weaken a check without a notice.
+ */
+const sensitive =
+  /^(\.github|\.githooks|scripts)\/|^config\/vite[.-]|^\.oxlintrc|^src\/core\/.*storage/u;
 
 export function findSensitiveFiles(changes: readonly Change[]): string[] {
   return changes

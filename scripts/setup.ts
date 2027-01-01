@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { format, resolveConfig } from "prettier";
 import {
   findNameProblem,
   renameApp,
@@ -27,10 +28,10 @@ const { version }: { version: string } = JSON.parse(
   readFileSync("package.json", "utf8"),
 );
 
-change("app.config.ts", renameApp);
-change("README.md", renameReadme);
-change("package.json", resetPackage);
-change("package-lock.json", resetPackage);
+await change("app.config.ts", renameApp);
+await change("README.md", renameReadme);
+await change("package.json", resetPackage);
+await change("package-lock.json", resetPackage);
 // The license covers only the code of the template. The project may get one of its own.
 renameSync("LICENSE", "LICENSE-TEMPLATE");
 for (const file of templateOnlyFiles) {
@@ -48,11 +49,14 @@ function findProblem(): string | undefined {
   return findNameProblem(name);
 }
 
-function change(
+/** A name with quotes, for example, needs another format than the one before. */
+async function change(
   file: string,
   edit: (text: string, name: string) => string,
-): void {
-  writeFileSync(file, edit(readFileSync(file, "utf8"), name));
+): Promise<void> {
+  const text = edit(readFileSync(file, "utf8"), name);
+  const options = { ...(await resolveConfig(file)), filepath: file };
+  writeFileSync(file, await format(text, options));
 }
 
 /** A folder without a remote repository is not the template. */

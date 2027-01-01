@@ -13,7 +13,7 @@ test.each([
     "many small changes",
     [
       { file: "src/app/main.ts", lines: 25 },
-      { file: "config/vite.app.ts", lines: 25 },
+      { file: "src/core/settings.ts", lines: 25 },
     ],
     "medium",
   ],
@@ -32,6 +32,8 @@ test.each([
   ["one line in a workflow", [{ file: ".github/a.yml", lines: 1 }], "high"],
   ["one line in a script", [{ file: "scripts/check.ts", lines: 1 }], "high"],
   ["one line in a Git hook", [{ file: ".githooks/a", lines: 1 }], "high"],
+  ["the policy", [{ file: "config/vite-plugins.ts", lines: 1 }], "high"],
+  ["the linter", [{ file: ".oxlintrc.json", lines: 1 }], "high"],
   ["stored data", [{ file: "src/core/storage.ts", lines: 1 }], "high"],
 ])("finds the level for %s", (_name, changes, level) => {
   expect(reviewLevel(changes)).toBe(level);

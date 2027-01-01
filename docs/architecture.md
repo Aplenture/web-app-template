@@ -92,13 +92,13 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 
 A rule belongs in a tool whenever a tool can check it. Written rules cover only what needs judgement.
 
-| File                                | Loaded                                        |
-| ----------------------------------- | --------------------------------------------- |
-| `CLAUDE.md`                         | Always. Only facts about this repository      |
-| `.claude/rules/template/general.md` | Always. The rules for all projects            |
-| Other files in that folder          | Only when Claude opens a matching file        |
-| `.claude/skills/`                   | The description always, the steps only on use |
-| `REVIEW.md`                         | Only by a reviewer, in the version on `main`  |
+| File                                | Loaded                                                       |
+| ----------------------------------- | ------------------------------------------------------------ |
+| `CLAUDE.md`                         | Always. Only facts about this repository                     |
+| `.claude/rules/template/general.md` | Always. The rules for all projects                           |
+| Other files in that folder          | Only when Claude opens a matching file                       |
+| `.claude/skills/`                   | The description always, the steps only on use                |
+| `REVIEW.md`                         | Only for a review. The author also weighs the findings by it |
 
 Text that is always loaded costs usage in every task, so it is kept short.
 
@@ -107,11 +107,11 @@ Text that is always loaded costs usage in every task, so it is kept short.
 A fresh reviewer has not seen the reasoning behind a change and finds other mistakes than its author.
 Because a review costs usage, `npm run review:scope` decides by the changed files whether one is needed:
 
-| Level    | When                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------- |
-| None     | Only texts, docs, styles, tests or package updates, or fewer than 50 other changed lines |
-| `medium` | Any other change                                                                         |
-| `high`   | Workflows, Git hooks, scripts and the storage code, no matter how small the change is    |
+| Level    | When                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| None     | Only texts, docs, styles, tests or package updates, or fewer than 50 other changed lines                                       |
+| `medium` | Any other change                                                                                                               |
+| `high`   | Workflows, Git hooks, scripts, the rules of the linter and the builds, and the storage code, no matter how small the change is |
 
 ## Who owns which file
 

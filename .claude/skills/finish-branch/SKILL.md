@@ -16,7 +16,8 @@ example `origin/1.3.1-login`: $ARGUMENTS
 3. **Check and push.** Run `npm run check`, fix the causes of failures, commit, and push the branch.
 4. **Review.** Run `npm run review:scope -- <base>`. If it prints a command, start exactly that review.
    You may raise the level, but never lower it. Do not explain your reasoning to the reviewer.
-5. **Handle the findings.** Check every finding in the code. Fix real errors, starting with a test that
+5. **Handle the findings.** Check every finding in the code and weigh it by `REVIEW.md`, because a
+   review in a thread of a Claude project does not read that file itself. Fix real errors, starting with a test that
    fails where possible. Skip matters of taste. Run `npm run check` again and push. Start a second
    review only if your fixes changed files that `npm run review:scope` lists as sensitive, and limit
    it to the fixes: `/code-review high <last reviewed commit>..HEAD`.

@@ -22,6 +22,7 @@ test("fills in title and description", () => {
 test.each([
   "git@github.com:owner/my.app.git",
   "ssh://git@github.com/owner/my.app.git",
+  "ssh://git@ssh.github.com:443/owner/my.app.git",
   "https://github.com/owner/my.app/",
 ])("understands the address %s", (address) => {
   expect(pullRequestLink(address, "a", "Title\n\nText")).toContain(
@@ -31,6 +32,7 @@ test.each([
 
 test.each([
   ["another website", "https://example.com/owner/app", "Title\n\nText"],
+  ["a similar name", "https://notgithub.com/owner/app", "Title\n\nText"],
   ["a missing description", remote, "Title\n"],
   ["a text that is too long", remote, `Title\n\n${"a".repeat(8000)}`],
 ])("refuses %s", (_name, address, text) => {
