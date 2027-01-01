@@ -10,7 +10,7 @@ import {
 } from "./versions.ts";
 
 const play = find("#play", HTMLAnchorElement);
-const openMenu = find("#open-menu", HTMLButtonElement);
+const openMenu = find("#version", HTMLButtonElement);
 const menu = find("#menu", HTMLDialogElement);
 const closeMenu = find("#close-menu", HTMLButtonElement);
 
@@ -38,9 +38,10 @@ function showBuilds(builds: Builds): void {
   play.textContent = texts.play;
   play.href = builds.newest.address;
   play.hidden = false;
-  find("#version", HTMLElement).textContent = builds.newest.version;
 
-  openMenu.textContent = texts.versions;
+  openMenu.textContent = builds.newest.version;
+  // The number alone does not tell what the button does.
+  openMenu.title = texts.versions;
   openMenu.hidden = false;
   find("#menu-title", HTMLElement).textContent = texts.versions;
   closeMenu.textContent = texts.close;

@@ -85,8 +85,8 @@ people can find it.
 ## Landing page
 
 The landing page shows the name of your project, a Play button and the version that it starts. Play
-starts the newest release, or `main` as long as there is no release. The button in the corner opens a menu with `main`, all
-branches and all releases.
+starts the newest release, or `main` as long as there is no release. A click on the version opens a
+menu with `main`, all branches and all releases.
 
 To use your own background picture, put it into `src/app/` and enter its path as `background` in
 `app.config.ts`. The landing page may have 50 kB including the picture, so choose a compressed format

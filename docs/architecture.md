@@ -20,8 +20,6 @@ The landing page and the app are separate products in one repository, each with 
 - **Relative paths:** several builds of the app can be next to each other on one website, each in its
   own folder. An absolute path would lead out of that folder, so the browser tests run the app in a
   subfolder.
-- **One origin:** a browser treats all builds on one website as the same origin, so they share its
-  storage. The linter therefore forbids direct access to the browser storage outside `src/core/`.
 
 ## Landing page
 
@@ -39,6 +37,8 @@ website. It is not part of a build. `src/landing/versions.ts` defines its conten
 - **Addresses:** the builds are in `main/`, `branches/<name>/` and `releases/<version>/`, relative to the
   landing page.
 - **Play** starts the newest release, compared by number, or `main` until there is one.
+- **The version** in the corner is the one that Play starts, and also the button that opens the menu with
+  all builds.
 - **Without the file**, the page shows a message and no Play button. Starting `main` instead could send
   visitors of a released app to a test build.
 - **Cleanup:** the page deletes the stored data of branches that are not in the file, but only after it
@@ -59,6 +59,44 @@ and as a release.
 `app.config.ts` contains everything a project sets, and `src/core/settings.ts` explains each value. The
 build replaces `%PROJECT_NAME%` in the HTML pages with the name, and `url("background")` in style sheets
 of the landing page with the background picture.
+
+## Versions
+
+The name of a branch is its version, and the number of commits is the build number. Git already knows
+both, so nobody maintains them by hand. The [README](../README.md) explains how to create a branch.
+
+| Commit on             | Shown version |
+| --------------------- | ------------- |
+| Release, tag `v1.3.0` | `1.3.0`       |
+| `main`                | `1.3.0+431`   |
+| Branch `1.3.1-login`  | `1.3.1+428`   |
+
+- **Why `package.json` keeps the last release:** if every branch wrote its version there, two open
+  branches would always end in a merge conflict.
+- **Next number:** the highest one since the last release plus one. It comes from the open branches and
+  from the titles of the merge commits. Two branches created at the same moment can get the same number.
+  GitHub then refuses the one that was pushed later.
+
+## Stored data
+
+A browser treats all builds on one website as the same origin, so they would share their data. Every
+build therefore gets an IndexedDB database of its own, named after the `id` in `app.config.ts` and the
+folder of the build. The linter forbids direct access to the browser storage outside `src/core/`.
+
+- **First start:** a release copies the data of the newest earlier release, so visitors keep their data.
+  `main` and branches copy from the newest release, which gives realistic data for tests.
+- **Old data is never changed**, so an older release still works after an update.
+- **Migrations** convert copied data to a new format. The database remembers which ones it has gone
+  through. If one fails, the browser undoes everything.
+- **Data that does not fit** stops a release, because it belongs to a visitor. `main` and branches start
+  again with a new copy, because they contain only test data.
+
+## Languages
+
+The code for languages exists once in `src/core/language.ts`. The texts are in
+`src/texts/landing/` and `src/texts/app/`, with one file per language. The type check finds missing
+texts, and a visitor downloads only the language that is shown. Without a language that fits, it is
+English. The browser itself knows the rules for numbers and plurals, so no package is needed.
 
 ## No third-party code
 
@@ -92,17 +130,17 @@ is no access protection. Anyone with the link can open a build.
 `npm run check` is the only entry point. Claude, people and GitHub use the same command, so a result is
 the same everywhere. Checks that do not depend on each other run at the same time.
 
-| Tool                          | Checks                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| TypeScript                    | Types                                                                     |
-| Oxlint                        | Likely bugs, forbidden browser functions and imports, size and complexity |
-| Prettier                      | Formatting                                                                |
-| Knip                          | Unused files, exports and packages                                        |
-| `scripts/repository-rules.ts` | English letters, no production dependencies, safe workflows               |
-| Vitest                        | Unit tests and test coverage                                              |
-| `scripts/build-rules.ts`      | The finished builds                                                       |
-| Playwright                    | Browser tests on a desktop and on a phone in portrait and landscape       |
-| actionlint, only on GitHub    | Mistakes in workflow files                                                |
+| Tool                          | Checks                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| TypeScript                    | Types                                                                                  |
+| Oxlint                        | Likely bugs, forbidden browser functions and imports, size and complexity              |
+| Prettier                      | Formatting                                                                             |
+| Knip                          | Unused files, exports and packages                                                     |
+| `scripts/repository-rules.ts` | English letters, no production dependencies, safe workflows                            |
+| Vitest                        | Unit tests and test coverage                                                           |
+| `scripts/build-rules.ts`      | The finished builds                                                                    |
+| Playwright                    | Browser tests on a desktop and on a phone in portrait and landscape, in every language |
+| actionlint, only on GitHub    | Mistakes in workflow files                                                             |
 
 - **Git hooks** format and lint a commit and refuse a push to `main`. They can be bypassed on purpose,
   so they prevent mistakes, not attacks. A GitHub ruleset would need a paid plan for private
@@ -139,11 +177,11 @@ Text that is always loaded costs usage in every task, so it is kept short.
 A fresh reviewer has not seen the reasoning behind a change and finds other mistakes than its author.
 Because a review costs usage, `npm run review:scope` decides by the changed files whether one is needed:
 
-| Level    | When                                                                                                       |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| None     | Only texts, docs, styles, tests or package updates, or fewer than 50 other changed lines                   |
-| `medium` | Any other change                                                                                           |
-| `high`   | Workflows, Git hooks, scripts and the settings of the checks and builds, no matter how small the change is |
+| Level    | When                                                                                                                         |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| None     | Only texts, docs, styles, tests or package updates, or fewer than 50 other changed lines                                     |
+| `medium` | Any other change                                                                                                             |
+| `high`   | Workflows, Git hooks, scripts, the storage code and the settings of the checks and builds, no matter how small the change is |
 
 ## Who owns which file
 

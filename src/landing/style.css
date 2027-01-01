@@ -71,12 +71,8 @@ button,
 }
 
 footer {
-  display: flex;
   grid-row: 3;
-  gap: 1rem;
-  align-items: center;
-  align-self: end;
-  justify-content: space-between;
+  place-self: end;
   font-size: 0.875rem;
 }
 
@@ -94,9 +90,18 @@ button:hover {
   background: #2a3668;
 }
 
+/* Subtle, but large enough for a finger. */
 #version {
-  margin-inline-start: auto;
+  min-width: 2.75rem;
+  border-color: transparent;
+  background: none;
   opacity: 0.8;
+}
+
+#version:hover,
+#version:focus-visible {
+  background: #10162f99;
+  opacity: 1;
 }
 
 #menu {

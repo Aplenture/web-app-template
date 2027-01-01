@@ -67,7 +67,7 @@ test("Play starts main until there is a release", async ({
 
 test("the menu starts any build", async ({ page, landingUrl }) => {
   await page.goto(landingUrl);
-  await page.locator("#open-menu").click();
+  await page.locator("#version").click();
   const links = page.getByRole("dialog").getByRole("link");
   await expect(links).toHaveText([
     "main 1.3.0+431",
@@ -88,7 +88,7 @@ for (const [way, close] of [
 ] as const) {
   test(`the menu closes with ${way}`, async ({ page, landingUrl }) => {
     await page.goto(landingUrl);
-    await page.locator("#open-menu").click();
+    await page.locator("#version").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await close(page);
 
@@ -105,7 +105,7 @@ test("a long menu scrolls and can still be closed", async ({
     route.fulfill({ json: { ...versions, releases } }),
   );
   await page.goto(landingUrl);
-  await page.locator("#open-menu").click();
+  await page.locator("#version").click();
   const last = page.getByRole("dialog").getByRole("link").last();
   await last.scrollIntoViewIfNeeded();
 
@@ -121,7 +121,6 @@ test("everything is visible without scrolling", async ({
 
   await expect(page.locator("h1")).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#play")).toBeInViewport({ ratio: 1 });
-  await expect(page.locator("#open-menu")).toBeInViewport({ ratio: 1 });
   await expect(page.locator("#version")).toBeInViewport({ ratio: 1 });
 });
 
@@ -135,7 +134,7 @@ test("says so when the list of versions is missing", async ({
 
   await expect(page.getByRole("alert")).not.toBeEmpty();
   await expect(page.locator("#play")).toBeHidden();
-  await expect(page.locator("#open-menu")).toBeHidden();
+  await expect(page.locator("#version")).toBeHidden();
 });
 
 for (const language of appConfig.languages) {
@@ -149,7 +148,10 @@ for (const language of appConfig.languages) {
       await page.goto(landingUrl);
 
       await expect(page.locator("#play")).toHaveText(texts.play);
-      await expect(page.locator("#open-menu")).toHaveText(texts.versions);
+      await expect(page.locator("#version")).toHaveAttribute(
+        "title",
+        texts.versions,
+      );
     });
   });
 }
