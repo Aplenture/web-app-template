@@ -13,6 +13,7 @@ function build(files: Record<string, string | Buffer>) {
 
 test.each([
   ["index.html", '<script src="https://cdn.example/x.js"></script>'],
+  ["index.html", '<link rel="stylesheet" href="https://cdn.example/x.css">'],
   ["index.html", "<img alt='' src=//cdn.example/x.png>"],
   ["style.css", "body{background:url(https://cdn.example/x.png)}"],
   ["style.css", '@import"https://cdn.example/x.css";'],
@@ -28,7 +29,7 @@ test.each([
 test("allows links and namespaces", () => {
   const files = build({
     "index.html":
-      '<a href="https://example.com">Link</a><script src="./assets/x.js"></script>',
+      '<link rel="canonical" href="https://example.com"><a href="https://example.com">Link</a><script src="./assets/x.js"></script>',
     "image.svg": '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
     "main.js":
       'document.createElementNS("http://www.w3.org/2000/svg","svg");open("https://example.com")',

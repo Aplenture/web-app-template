@@ -37,13 +37,31 @@ const forbiddenInWorkflows: [RegExp, string][] = [
     "pull_request_target gives code from strangers access to secrets",
   ],
   [/\bself-hosted\b/u, "self-hosted runners would run code from strangers"],
+  [
+    /(^|[\s{,])["']?(container|services|image)["']?\s*:/mu,
+    "container images are third-party code",
+  ],
+  [/\bwrite-all\b/u, "write-all gives every permission, name the needed ones"],
+  [
+    /^permissions:.*(\n[ \t]+.*)*\bwrite\b/mu,
+    "only single jobs may have write permissions",
+  ],
 ];
 
-const pinnedGitHubAction = /^(\.\/.*|(actions|github)\/[\w./-]+@[\da-f]{40})$/u;
+/** The only workflows with jobs that change something. */
+const writingWorkflows = [
+  ".github/workflows/deploy.yml",
+  ".github/workflows/release.yml",
+];
+
+/** Local actions must be in .github, because only that folder is checked. */
+const allowedAction =
+  /^(\.\/\.github\/(?!.*\.\.).*|(actions|github)\/[\w./-]+@[\da-f]{40})$/u;
 
 /** Checks a file of GitHub Actions for everything that could expose the FTPS password. */
 export function findWorkflowProblems(file: string, text: string): string[] {
-  const code = text.replaceAll(/(^|\s)#.*$/gmu, "");
+  // Comments at the end of a line stay, because a "#" can also be part of a quoted text.
+  const code = text.replaceAll(/^\s*#.*$/gmu, "");
   const problems = forbiddenInWorkflows
     .filter(([pattern]) => pattern.test(code))
     .map(([, reason]) => reason);
@@ -54,17 +72,22 @@ export function findWorkflowProblems(file: string, text: string): string[] {
   if (file !== ".github/workflows/deploy.yml" && usesSecrets) {
     problems.push("only deploy.yml may use secrets");
   }
+  if (!writingWorkflows.includes(file) && /:\s*["']?write\b(?!-)/u.test(code)) {
+    problems.push("only deploy.yml and release.yml may have write permissions");
+  }
   if (file.startsWith(".github/workflows/") && !/^permissions:/mu.test(code)) {
     problems.push("permissions are missing at the top level");
   }
-  for (const [, action = ""] of code.matchAll(
-    /\buses["']?\s*:\s*["']?([^\s"',}]+)/gu,
-  )) {
-    if (!pinnedGitHubAction.test(action)) {
-      problems.push(
-        `${action} must be an action made by GitHub and pinned to a full commit SHA`,
-      );
-    }
-  }
+  problems.push(...findForbiddenActions(code));
   return problems.map((problem) => `${file}: ${problem}`);
+}
+
+function findForbiddenActions(code: string): string[] {
+  return [...code.matchAll(/\buses["']?\s*:\s*["']?([^\s"',}]+)/gu)]
+    .map(([, action = ""]) => action)
+    .filter((action) => !allowedAction.test(action))
+    .map(
+      (action) =>
+        `${action} must be an action made by GitHub and pinned to a full commit SHA`,
+    );
 }

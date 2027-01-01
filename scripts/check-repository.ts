@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import {
   findForeignLetters,
   findProductionDependencies,
@@ -15,7 +15,10 @@ const listFiles = [
 ];
 const files = execFileSync("git", listFiles, { encoding: "utf8" })
   .split("\0")
-  .filter((file) => file !== "" && existsSync(file));
+  .filter(
+    (file) =>
+      file !== "" && statSync(file, { throwIfNoEntry: false })?.isFile(),
+  );
 
 const packageJson: Record<string, unknown> = JSON.parse(
   readFileSync("package.json", "utf8"),

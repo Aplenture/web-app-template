@@ -36,7 +36,7 @@ test("allows only dev dependencies", () => {
 });
 
 test("accepts a workflow with pinned GitHub actions", () => {
-  const text = `permissions: {}\nsteps:\n  - uses: actions/checkout@${sha} # v1, no secrets\n`;
+  const text = `permissions: {}\nsteps:\n  - uses: actions/checkout@${sha} # v1\n  # No secrets here\n`;
 
   expect(findWorkflowProblems(workflow, text)).toEqual([]);
 });
@@ -50,6 +50,17 @@ test.each([
   ],
   ["a secret", `run: echo \${{ secrets.FTPS_PASSWORD }}`],
   ["a secret in a comment", "run: |\n  # ${{ secrets.FTPS_PASSWORD }}"],
+  [
+    "an action behind a # in quotes",
+    `- { name: "Deploy #1", uses: someone/deploy@${sha} }`,
+  ],
+  ["a local action in an unchecked folder", "uses: ./scripts/deploy"],
+  ["a container", "container: someone/tools"],
+  ["every permission", "jobs: { a: { permissions: write-all } }"],
+  [
+    "a write permission",
+    "jobs:\n  a:\n    permissions:\n      contents: write",
+  ],
   ["the trigger pull_request_target", "on: pull_request_target"],
   ["a self-hosted runner", "runs-on: [self-hosted]"],
 ])("rejects %s", (_name, line) => {
@@ -64,4 +75,14 @@ test("requires permissions in workflows, and secrets are allowed in deploy.yml",
   expect(findWorkflowProblems(".github/workflows/deploy.yml", text)).toEqual([
     ".github/workflows/deploy.yml: permissions are missing at the top level",
   ]);
+});
+
+test("allows write permissions only in single jobs", () => {
+  const file = ".github/workflows/release.yml";
+  const job = "jobs:\n  a:\n    permissions:\n      contents: write\n";
+
+  expect(findWorkflowProblems(file, `permissions: {}\n${job}`)).toEqual([]);
+  expect(
+    findWorkflowProblems(file, `permissions:\n  contents: write\n`),
+  ).toHaveLength(1);
 });

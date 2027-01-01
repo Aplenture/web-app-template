@@ -49,23 +49,27 @@ export function ownPreloadHelper(): Plugin {
   };
 }
 
-/** Fails the build if it contains a file that does not come from the repository. */
+/**
+ * Fails the build if it contains a file that does not come from the repository. It needs the build
+ * option "assetsInlineLimit: 0", because Vite does not report where inlined assets come from.
+ */
 export function ownCodeOnly(repository: string): Plugin {
   return {
     name: "template:own-code-only",
     apply: "build",
     enforce: "pre",
-    // Files that a style sheet refers to never become modules, so they need their own check.
+    // Style sheets that another one imports never become modules, so this must not happen.
     transform(code, id) {
-      const problem = /\.css(\?|$)/u.test(id)
-        ? findStyleProblem(code, id, repository)
-        : undefined;
+      const problem = findStyleProblem(code, id);
       if (problem !== undefined) this.error(problem);
     },
     generateBundle(_options, bundle) {
-      // Only the finished files list helper code of the bundler, and they leave out unused modules.
+      const { root } = this.environment.config;
+      // Only the finished files list assets and helper code of the bundler, but not unused modules.
       const finished = Object.values(bundle).flatMap((file) =>
-        file.type === "chunk" ? file.moduleIds : [],
+        file.type === "chunk"
+          ? file.moduleIds
+          : file.originalFileNames.map((name) => path.resolve(root, name)),
       );
       const foreign = [
         ...new Set([...this.getModuleIds(), ...finished]),
@@ -80,27 +84,19 @@ export function ownCodeOnly(repository: string): Plugin {
   };
 }
 
-function findStyleProblem(
-  code: string,
-  id: string,
-  repository: string,
-): string | undefined {
+function findStyleProblem(code: string, id: string): string | undefined {
+  const ending =
+    /\.(css|pcss|postcss|sss|scss|sass|less|styl|stylus)(\?|$)/u.exec(id)?.[1];
+  if (ending === undefined) return undefined;
+  if (ending !== "css")
+    return `Only .css is checked for third-party code, not .${ending}`;
   const style = code.replaceAll(/\/\*.*?\*\//gsu, "");
-  if (/@import\b/iu.test(style)) {
-    return "@import is not checked for third-party code. Link the style sheet in the HTML page.";
+  if (/@import\b|\bcomposes\s*:[^;}]*\bfrom\s*["']/iu.test(style)) {
+    return "An imported style sheet is not checked for third-party code. Link it in the HTML page.";
   }
-  const urls = [...style.matchAll(/url\(\s*["']?([^"')]+)/giu)].map(
-    ([, url = ""]) => url,
-  );
-  const foreign = urls.find((url) => {
-    const isOwn =
-      url.startsWith(".") &&
-      isOwnFile(path.resolve(path.dirname(id), url), repository);
-    return !isOwn && !/^(data:|#)/u.test(url);
-  });
-  return foreign === undefined
-    ? undefined
-    : `A style sheet may only use files of this repository, by relative path: ${foreign}`;
+  return /url\([^)]*\?inline/iu.test(style)
+    ? "An inlined file is not checked for third-party code. Remove ?inline."
+    : undefined;
 }
 
 function isOwnFile(id: string, repository: string): boolean {

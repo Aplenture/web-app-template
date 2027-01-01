@@ -16,6 +16,8 @@ concurrency:
 jobs:
   # One job, because GitHub rounds every job up to a full minute.
   check:
+    # A skipped job counts as successful, so it must not have the name of the real one.
+    name: ${{ github.event_name == 'push' && 'check' || 'check (fork)' }}
     # A push already checks the branches of this repository, so pull requests matter only from forks.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest

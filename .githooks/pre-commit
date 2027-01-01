@@ -1,2 +1,2 @@
 #!/bin/sh
-PATH="$PWD/node_modules/.bin:$PATH" exec node scripts/pre-commit.ts
+exec node scripts/pre-commit.ts

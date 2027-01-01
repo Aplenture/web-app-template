@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "vite";
@@ -12,7 +12,9 @@ import {
 
 /** Builds a small website from files in a temporary folder. */
 async function buildSite(files: Record<string, string>) {
-  const root = mkdtempSync(path.join(tmpdir(), "template-build-"));
+  const root = realpathSync(
+    mkdtempSync(path.join(tmpdir(), "template-build-")),
+  );
   const page =
     '<script type="module" src="./main.js"></script><link rel="stylesheet" href="./a.css">';
   const site = { "index.html": page, "main.js": "", "a.css": "", ...files };
@@ -27,6 +29,7 @@ async function buildSite(files: Record<string, string>) {
     logLevel: "silent",
     build: {
       write: false,
+      assetsInlineLimit: 0,
       modulePreload: { polyfill: false },
       cssCodeSplit: false,
     },
@@ -87,6 +90,15 @@ test("loads files on demand without code from Vite", async () => {
   expect(javascript.length).toBeLessThan(300);
 });
 
+test("accepts pictures of the repository", async () => {
+  const { css } = await buildSite({
+    "a.css": "b{background:url(./own.svg)}",
+    "own.svg": "<svg/>",
+  });
+
+  expect(css).toMatch(/url\(\.?\/?own-.*\.svg\)/u);
+});
+
 test.each([
   [
     "a package",
@@ -107,6 +119,25 @@ test.each([
     { "a.css": "b{background:url(library/image.svg)}" },
   ],
   [
+    "an inlined picture",
+    { "a.css": "b{background:url(library/image.svg?inline)}" },
+  ],
+  [
+    "a style sheet of another type",
+    { "index.html": '<link rel="stylesheet" href="./a.pcss">', "a.pcss": "" },
+  ],
+  [
+    "a picture in the page",
+    { "index.html": '<img src="./node_modules/library/image.svg">' },
+  ],
+  [
+    "a picture by address",
+    {
+      "main.js":
+        'console.log(new URL("./node_modules/library/image.svg", import.meta.url).href);',
+    },
+  ],
+  [
     "a picture by path",
     { "a.css": "b{background:url(./node_modules/library/image.svg)}" },
   ],
@@ -119,6 +150,6 @@ test.each([
   ],
 ])("refuses %s", async (_name, files) => {
   await expect(buildSite({ ...library, ...files })).rejects.toThrow(
-    /not from this repository|not checked for third-party|only use files of this repository/u,
+    /not from this repository|checked for third-party/u,
   );
 });

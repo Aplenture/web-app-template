@@ -5,9 +5,10 @@ import { gzipSync } from "node:zlib";
 export type Build = ReadonlyMap<string, Buffer>;
 
 const address = String.raw`(?:https?:|wss?:)?\/\/[^\s"'\x60)>]+`;
+const justALink = String.raw`a\b|area\b|link\b[^>]*\brel=["']?(?:canonical|alternate|author|license)\b`;
 const loadsFromElsewhere = [
-  // HTML: a link that the visitor clicks is fine, a file that the page loads is not.
-  String.raw`<(?!a\b)[a-z][^>]*\s(?:src|srcset|href|data|poster)=["']?${address}`,
+  // HTML: a link for visitors or search engines is fine, a file that the page loads is not.
+  String.raw`<(?!${justALink})[a-z][^>]*\s(?:src|srcset|href|data|poster)=["']?${address}`,
   // CSS.
   String.raw`(?:url\(\s*["']?|@import\s*["'])${address}`,
   // JavaScript.
