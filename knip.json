@@ -1,11 +1,12 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
+    "scripts/{pull-request,review-scope,setup}.ts",
     "src/*/index.html",
     "src/**/*.e2e.ts",
     "src/app/main.ts",
     "config/vite.{landing,app}.ts",
-    "scripts/{check,check-build,check-repository,pre-commit,pull-request,review-scope,setup}.ts"
+    "scripts/{check,check-build,check-repository,pre-commit}.ts"
   ],
   "project": ["app.config.ts", "{src,config,scripts}/**/*.ts"]
 }
