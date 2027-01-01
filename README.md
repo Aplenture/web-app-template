@@ -21,11 +21,12 @@ separate website with its own build.
 ## Working with Claude
 
 Claude reads `CLAUDE.md` and the rules in `.claude/rules/` by itself. Write facts about your app into
-`CLAUDE.md`. Two skills cover the work around a change:
+`CLAUDE.md`. Three skills cover the work around a change:
 
 - `/new-project` turns a fresh copy of the template into your project. You start it once.
 - `/finish-branch` runs the checks, gets a review if the change needs one, and gives you a link that
   opens the pull request. Claude starts it at the end of its work.
+- `/update-template` brings your project to a newer version of the template. You start it, see below.
 
 ## Commands
 
@@ -153,3 +154,16 @@ Set `id` in `app.config.ts` once, before the first release. A different `id` mea
 
 The browser tests run in every language on a desktop, a phone in portrait and a phone in landscape.
 They fail if a page is wider than the screen.
+
+## Template updates
+
+Improvements of the template reach your project only when you want them. Start `/update-template` in
+Claude, optionally with a version such as `/update-template 1.4.0`. Claude creates a branch with the
+changes, resolves conflicts and gives you the link for the pull request. Merge it before you start other
+work.
+
+An update never touches your app in `src/app/`, its texts, `app.config.ts`, `CLAUDE.md`, this file and
+everything you have added. Your packages and scripts in `package.json` stay as well.
+
+Change files such as `scripts/`, `src/core/` and `src/landing/` only in the template. Otherwise, the next
+update can end in a conflict there, and GitHub shows a warning.
