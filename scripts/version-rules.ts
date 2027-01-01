@@ -13,6 +13,11 @@ export interface BranchUse {
   since: number;
 }
 
+interface PackageFile {
+  version: string;
+  packages?: Record<string, { version?: string }>;
+}
+
 const number = String.raw`(?:0|[1-9]\d*)`;
 const branchName = String.raw`(${number}\.${number})\.([1-9]\d*)-([a-z\d]+(?:-[a-z\d]+)*)`;
 const wholeBranchName = new RegExp(`^${branchName}$`, "u");
@@ -85,6 +90,29 @@ export function topicOf(name: string): string {
   const withoutFolder = name.slice(name.lastIndexOf("/") + 1);
   const topic = toSlug(withoutFolder.replace(/^v?\d+(\.\d+)+/u, ""));
   return topic === "" ? "branch" : topic;
+}
+
+/** After 1.3.0, only 1.4.0 and 2.0.0 may follow, so a typing error cannot create a wrong release. */
+export function findReleaseProblem(
+  version: string,
+  lastRelease: string,
+): string | undefined {
+  const [major = 0, minor = 0] = lastRelease.split(".").map(Number);
+  const allowed = [`${major}.${minor + 1}.0`, `${major + 1}.0.0`];
+  return allowed.includes(version)
+    ? undefined
+    : `After ${lastRelease}, the next version is ${allowed.join(" or ")}, not "${version}".`;
+}
+
+/** Sets the version in the text of package.json or package-lock.json, which contains it twice. */
+export function setVersion(json: string, version: string): string {
+  const content: PackageFile = JSON.parse(json);
+  content.version = version;
+  const root = content.packages?.[""];
+  if (root) root.version = version;
+  // A project may format its files with another indentation.
+  const indentation = /^[ \t]+/mu.exec(json)?.[0];
+  return `${JSON.stringify(content, null, indentation)}\n`;
 }
 
 /** Returns what is wrong with the form of the name of a branch. */
