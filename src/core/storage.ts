@@ -231,6 +231,8 @@ function createStorage<Data>(database: IDBDatabase): AppStorage<Data> {
       transaction.addEventListener("complete", () => resolve());
       transaction.addEventListener("abort", () => reject(transaction.error));
       action(transaction.objectStore(valueStore));
+      // Otherwise the browser may drop the change if the visitor leaves the page right now.
+      transaction.commit();
     });
   return {
     get: async (key) =>
