@@ -7,23 +7,41 @@ interface Data {
   clicks: number;
 }
 
-const renameCount: Migration = (data) => {
-  data.set("clicks", data.get("count"));
-  data.delete("count");
+const renameCount: Migration = {
+  name: "rename count to clicks",
+  change(data) {
+    data.set("clicks", data.get("count"));
+    data.delete("count");
+  },
 };
 
-const double: Migration = (data) =>
-  data.set("clicks", Number(data.get("clicks")) * 2);
+const double: Migration = {
+  name: "double clicks",
+  change(data) {
+    data.set("clicks", Number(data.get("clicks")) * 2);
+  },
+};
 
-const fail: Migration = (data) => {
-  data.clear();
-  throw new Error("Broken migration");
+const fail: Migration = {
+  name: "fail",
+  change(data) {
+    data.clear();
+    throw new Error("Broken migration");
+  },
+};
+
+const addOne: Migration = {
+  name: "add one",
+  change(data) {
+    data.set("count", Number(data.get("count")) + 1);
+  },
 };
 
 beforeEach(() => vi.stubGlobal("indexedDB", new IDBFactory()));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 /** Opens the storage as the build in this folder of the website. */
@@ -134,19 +152,55 @@ test("a branch skips releases with data it does not know yet", async () => {
   expect(await (await open("branches/1.3.1-login")).get("count")).toBe(3);
 });
 
-test("after a migration was taken back, only test data starts new", async () => {
-  const warn = vi.spyOn(console, "warn").mockReturnValue();
+test("a branch skips releases with another migration at the same place", async () => {
   await store("releases/1.3.0", 3);
-  await open("main", [renameCount]);
   await open("releases/1.4.0", [renameCount]);
 
-  expect(await (await open("main")).get("count")).toBe(3);
-  expect(warn).toHaveBeenCalled();
-  await expect(open("releases/1.4.0")).rejects.toThrow("newer than");
+  const branch = await open("branches/1.3.1-login", [addOne]);
+  expect(await branch.get("count")).toBe(4);
+});
+
+test.each([
+  ["taken back", []],
+  ["replaced", [addOne]],
+  ["moved behind another one", [addOne, renameCount]],
+])(
+  "after a migration was %s, only test data starts new",
+  async (_name, changed: Migration[]) => {
+    const warn = vi.spyOn(console, "warn").mockReturnValue();
+    await store("releases/1.3.0", 3);
+    await store("main", 1);
+    await open("main", [renameCount]);
+    await open("releases/1.4.0", [renameCount]);
+
+    const main = await open("main", changed);
+    const values = [await main.get("count"), await main.get("clicks")];
+    expect(values).toContain(3 + Number(changed.includes(addOne)));
+    expect(warn).toHaveBeenCalled();
+    await expect(open("releases/1.4.0", changed)).rejects.toThrow("not fit");
+  },
+);
+
+test("gives up when another tab blocks the storage, and blocks nobody afterwards", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  await store("main", 1);
+  const other = await new Promise<IDBDatabase>((resolve) => {
+    const request = indexedDB.open("app:main");
+    request.addEventListener("success", () => resolve(request.result));
+  });
+
+  const blocked = expect(open("main", [renameCount])).rejects.toThrow("blocks");
+  await vi.waitUntil(() => vi.getTimerCount() > 0);
+  vi.runAllTimers();
+  await blocked;
+  vi.useRealTimers();
+
+  other.close();
+  const storage = await open("main", [renameCount, double]);
+  expect(await storage.get("clicks")).toBe(2);
 });
 
 test("an old page cannot write after a newer build has migrated the data", async () => {
-  vi.spyOn(console, "warn").mockReturnValue();
   const old = await open("main");
   await open("main", [renameCount]);
 

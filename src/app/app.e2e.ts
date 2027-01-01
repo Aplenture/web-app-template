@@ -35,6 +35,21 @@ test("a build starts with the data of the newest release and then keeps its own"
   await expect(count).toContainText("2");
 });
 
+test("works without storage, but says so", async ({ page, appUrl }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.addInitScript(() => {
+    IDBFactory.prototype.databases = () =>
+      Promise.reject(new Error("No storage"));
+  });
+  await page.goto(appUrl);
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+
+  await page.getByRole("button").click();
+  await expect(page.locator("#count")).toContainText("1");
+  expect(problems).toEqual([]);
+});
+
 test("everything is visible without scrolling", async ({ page, appUrl }) => {
   await page.goto(appUrl);
 
@@ -46,7 +61,8 @@ test("everything is visible without scrolling", async ({ page, appUrl }) => {
 for (const [locale, language, texts] of [
   ["de-AT", "de", de],
   ["en-GB", "en", en],
-  ["fr-FR", "en", en],
+  // A language that no project is likely to add.
+  ["eo", "en", en],
 ] as const) {
   test.describe(`a visitor with the language ${locale}`, () => {
     test.use({ locale });

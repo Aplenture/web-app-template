@@ -6,12 +6,15 @@ export interface StoredData {
 }
 
 /**
- * When the stored data changes, add a function that converts the old data. Never change or remove
- * one that is already in a release. An example that renames a value:
+ * When the format of the stored data changes, add a migration at the end. Never change or remove
+ * one that is already in a release. Before that, give it a new name whenever you change it.
  *
- * (data) => {
- *   data.set("clicks", data.get("count"));
- *   data.delete("count");
+ * {
+ *   name: "rename count to clicks",
+ *   change(data) {
+ *     data.set("clicks", data.get("count"));
+ *     data.delete("count");
+ *   },
  * }
  */
 export const migrations: Migration[] = [];

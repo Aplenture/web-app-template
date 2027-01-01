@@ -50,7 +50,10 @@ storage keeps the builds apart:
   release copies only from earlier releases. After that, the two no longer affect each other.
 - When the format of your data changes, add a migration in `src/app/stored-data.ts`. It converts the
   old data on the next start. A migration that fails changes nothing.
-- If you take back a migration in `main` or a branch, its data is replaced by a new copy.
+- Until a migration is in a release, you may still change it. Give it a new name each time. `main` and
+  branches then replace their data by a new copy.
+- The storage can fail, for example if a visitor has blocked it. Show that in your app, as the sample
+  app does.
 
 Set `id` in `app.config.ts` once, before the first release. A different `id` means empty storage.
 

@@ -3,8 +3,13 @@
  * build gets a database of its own, and no build can change the data of another.
  */
 
-/** Changes stored data from one version to the next. It gets all values by key. */
-export type Migration = (data: Map<string, unknown>) => void;
+/** Changes stored data from one format to the next. */
+export interface Migration {
+  /** The database remembers the names of the migrations that its data has gone through. */
+  readonly name: string;
+  /** Gets all values by key. It cannot wait for anything, which "undefined" makes sure of. */
+  readonly change: (data: Map<string, unknown>) => undefined;
+}
 
 export interface AppStorage<Data> {
   get<Key extends keyof Data & string>(
@@ -18,12 +23,15 @@ export interface AppStorage<Data> {
 }
 
 interface StoredData {
-  /** The version of the data is the number of migrations plus one. */
-  readonly version: number;
+  readonly applied: readonly string[];
   readonly values: Map<string, unknown>;
 }
 
-const storeName = "values";
+const valueStore = "values";
+/** Contains a single list with the names of all applied migrations. */
+const migrationStore = "migrations";
+/** How long another tab may take to close its connection, in milliseconds. */
+const patience = 3000;
 const releases = "releases/";
 const byNumber = new Intl.Collator("en", { numeric: true });
 
@@ -37,30 +45,25 @@ export async function openStorage<Data>(
 ): Promise<AppStorage<Data>> {
   const build = findBuild(location.pathname);
   const name = databaseName(appId, build);
-  const version = migrations.length + 1;
-  const databases = await listDatabases();
+  const names = await listDatabases();
 
-  let isNew = !databases.has(name);
-  if ((databases.get(name) ?? 0) > version) {
-    if (build.startsWith(releases))
-      throw new Error("The stored data is newer than this release.");
-    // It happens after a migration was taken back, and these builds contain only test data.
-    console.warn("The stored data is newer than this build, so it starts new.");
-    await finished(indexedDB.deleteDatabase(name));
-    isNew = true;
-  }
-
-  const source = isNew
-    ? findNewestRelease(appId, build, version, databases)
-    : undefined;
-  const copy =
-    source === undefined ? undefined : await readDatabase(source.name);
-  const database = await openDatabase(name, migrations, copy);
-  // Otherwise this page would block a newer build, or overwrite the data it has migrated.
-  database.addEventListener("versionchange", () => {
+  let database = names.includes(name) ? await connect(name) : undefined;
+  let copy: StoredData | undefined;
+  if (database && !fits(await readApplied(database), migrations)) {
     database.close();
-    console.warn("The storage was closed by a newer build. Reload the page.");
-  });
+    if (build.startsWith(releases))
+      throw new Error("The stored data does not fit this release.");
+    // It happens after a migration was changed, and these builds contain only test data.
+    console.warn("The stored data does not fit this build, so it starts new.");
+    await unblocked(indexedDB.deleteDatabase(name));
+    database = undefined;
+  }
+  if (!database)
+    copy = await readNewestRelease(appId, build, migrations, names);
+  if (database?.version !== migrations.length + 1) {
+    database?.close();
+    database = await upgrade(name, migrations, copy);
+  }
   return createStorage<Data>(database);
 }
 
@@ -72,7 +75,7 @@ export async function deleteOtherBranches(
   const kept = new Set(
     branches.map((branch) => databaseName(appId, `branches/${branch}`)),
   );
-  const names = [...(await listDatabases()).keys()].filter(
+  const names = (await listDatabases()).filter(
     (name) =>
       name.startsWith(databaseName(appId, "branches/")) && !kept.has(name),
   );
@@ -92,50 +95,65 @@ function databaseName(appId: string, build: string): string {
   return `${appId}:${build}`;
 }
 
-async function listDatabases(): Promise<Map<string, number>> {
+async function listDatabases(): Promise<string[]> {
   const databases = await indexedDB.databases();
-  return new Map(
-    databases.map(({ name = "", version = 0 }) => [name, version]),
-  );
+  return databases.map(({ name = "" }) => name);
 }
 
-function findNewestRelease(
+/** The data fits if it has gone through the first migrations of this build, and no others. */
+function fits(
+  applied: readonly string[],
+  migrations: readonly Migration[],
+): boolean {
+  return applied.every((name, index) => migrations[index]?.name === name);
+}
+
+/** A branch can be older than the newest release, so it skips data that it does not know. */
+async function readNewestRelease(
   appId: string,
   build: string,
-  version: number,
-  databases: ReadonlyMap<string, number>,
-) {
+  migrations: readonly Migration[],
+  names: readonly string[],
+): Promise<StoredData | undefined> {
   const prefix = databaseName(appId, releases);
   const own = databaseName(appId, build);
-  return (
-    [...databases]
-      .map(([name, dataVersion]) => ({ name, dataVersion }))
-      .filter(({ name }) => name.startsWith(prefix))
-      .filter(
-        ({ name }) =>
-          !own.startsWith(prefix) || byNumber.compare(name, own) < 0,
-      )
-      // A branch can be older than the newest release, and it cannot read data from the future.
-      .filter(({ dataVersion }) => dataVersion <= version)
-      .toSorted((a, b) => byNumber.compare(a.name, b.name))
-      .at(-1)
+  const isEarlier = (name: string) =>
+    !own.startsWith(prefix) || byNumber.compare(name, own) < 0;
+  const candidates = await Promise.all(
+    names
+      .filter((name) => name.startsWith(prefix) && isEarlier(name))
+      .toSorted((a, b) => byNumber.compare(b, a))
+      .map(async (name) => {
+        const database = await connect(name);
+        return { database, applied: await readApplied(database) };
+      }),
   );
+  const source = candidates.find(({ applied }) => fits(applied, migrations));
+  const values =
+    source &&
+    (await readValues(
+      source.database.transaction(valueStore).objectStore(valueStore),
+    ));
+  for (const { database } of candidates) database.close();
+  return source && values && { applied: source.applied, values };
 }
 
-async function readDatabase(name: string): Promise<StoredData> {
+/** Opens a database that exists. */
+async function connect(name: string): Promise<IDBDatabase> {
   const request = indexedDB.open(name);
   // The database was deleted in the meantime. Without this, the browser would create an empty one.
   request.addEventListener("upgradeneeded", () => request.transaction?.abort());
-  const database = await finished(request);
-  const store = database.transaction(storeName).objectStore(storeName);
-  const values = await readValues(store);
-  const { version } = database;
-  database.close();
-  return { version, values };
+  return closeForOthers(await unblocked(request));
 }
 
-/** Creates or migrates the database if needed. The browser undoes everything if a step fails. */
-async function openDatabase(
+/** Otherwise this page would block a newer build, or overwrite the data it has migrated. */
+function closeForOthers(database: IDBDatabase): IDBDatabase {
+  database.addEventListener("versionchange", () => database.close());
+  return database;
+}
+
+/** Creates or migrates a database. The browser undoes everything if a step fails. */
+async function upgrade(
   name: string,
   migrations: readonly Migration[],
   copy: StoredData | undefined,
@@ -145,33 +163,52 @@ async function openDatabase(
   request.addEventListener("upgradeneeded", ({ oldVersion }) => {
     const { transaction } = request;
     if (!transaction) return;
-    const store =
-      oldVersion === 0
-        ? request.result.createObjectStore(storeName)
-        : transaction.objectStore(storeName);
-    const change = async () => {
-      const old =
-        oldVersion === 0
-          ? copy
-          : { version: oldVersion, values: await readValues(store) };
-      if (old) replaceValues(store, migrate(old, migrations));
-    };
-    change().catch((error: unknown) => {
+    if (oldVersion === 0) {
+      request.result.createObjectStore(valueStore);
+      request.result.createObjectStore(migrationStore);
+    }
+    // Another tab may have created the database in the meantime. Then its data stays.
+    const start = oldVersion === 0 ? copy : undefined;
+    changeData(transaction, migrations, start).catch((error: unknown) => {
       failure = error;
       transaction.abort();
     });
   });
-  return finished(request).catch((error: unknown) => {
+  const database = await unblocked(request).catch((error: unknown) => {
     throw failure ?? error;
   });
+  return closeForOthers(database);
 }
 
-function migrate(
-  { version, values }: StoredData,
+async function changeData(
+  transaction: IDBTransaction,
   migrations: readonly Migration[],
-): Map<string, unknown> {
-  for (const migration of migrations.slice(version - 1)) migration(values);
-  return values;
+  copy: StoredData | undefined,
+): Promise<void> {
+  const store = transaction.objectStore(valueStore);
+  const applied =
+    copy?.applied ?? (await readApplied(transaction.db, transaction));
+  const values = copy?.values ?? (await readValues(store));
+  // Migrations expect old data, and a new visitor has none.
+  if (values.size > 0) {
+    for (const { change } of migrations.slice(applied.length)) change(values);
+  }
+  store.clear();
+  for (const [key, value] of values) store.put(value, key);
+  transaction.objectStore(migrationStore).put(
+    migrations.map(({ name }) => name),
+    migrationStore,
+  );
+}
+
+async function readApplied(
+  database: IDBDatabase,
+  transaction = database.transaction(migrationStore),
+): Promise<string[]> {
+  const store = transaction.objectStore(migrationStore);
+  return (
+    (await finished<string[] | undefined>(store.get(migrationStore))) ?? []
+  );
 }
 
 async function readValues(
@@ -188,26 +225,20 @@ async function readValues(
   );
 }
 
-function replaceValues(
-  store: IDBObjectStore,
-  values: ReadonlyMap<string, unknown>,
-): void {
-  store.clear();
-  for (const [key, value] of values) store.put(value, key);
-}
-
 function createStorage<Data>(database: IDBDatabase): AppStorage<Data> {
   const change = (action: (store: IDBObjectStore) => void) =>
     new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(storeName, "readwrite");
+      const transaction = database.transaction(valueStore, "readwrite");
       // Only now the value is stored. A full disk, for example, is reported after the request.
       transaction.addEventListener("complete", () => resolve());
       transaction.addEventListener("abort", () => reject(transaction.error));
-      action(transaction.objectStore(storeName));
+      action(transaction.objectStore(valueStore));
     });
   return {
     get: async (key) =>
-      finished(database.transaction(storeName).objectStore(storeName).get(key)),
+      finished(
+        database.transaction(valueStore).objectStore(valueStore).get(key),
+      ),
     set: (key, value) => change((store) => store.put(value, key)),
     delete: (key) => change((store) => store.delete(key)),
   };
@@ -217,5 +248,19 @@ function finished<Result>(request: IDBRequest<Result>): Promise<Result> {
   return new Promise((resolve, reject) => {
     request.addEventListener("success", () => resolve(request.result));
     request.addEventListener("error", () => reject(request.error));
+  });
+}
+
+/** Like finished, but it gives up if another tab does not close its connection. */
+function unblocked(request: IDBOpenDBRequest): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    request.addEventListener("blocked", () =>
+      setTimeout(() => {
+        reject(new Error("Another tab with this app blocks the storage."));
+        // Nobody would use or close a connection that opens later.
+        request.addEventListener("success", () => request.result?.close());
+      }, patience),
+    );
+    finished(request).then(resolve, reject);
   });
 }
