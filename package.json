@@ -21,6 +21,9 @@
     "lint": "oxlint",
     "test": "vitest run --config config/vitest.ts",
     "test:browser": "playwright test --config config/playwright.ts",
+    "review:scope": "node scripts/review-scope.ts",
+    "pull-request": "node scripts/pull-request.ts",
+    "setup": "node scripts/setup.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "devDependencies": {

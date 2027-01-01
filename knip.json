@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
+    "scripts/{pull-request,review-scope,setup}.ts",
     "src/*/index.html",
     "src/**/*.e2e.ts",
     "src/app/main.ts",

@@ -15,6 +15,18 @@ npm run dev
 Your app is in `src/app/`, its texts are in `src/texts/app/`, and its name is in `app.config.ts`. The landing page in `src/landing/` is a
 separate website with its own build.
 
+[docs/setup.md](docs/setup.md) lists what you set up once on GitHub, and
+[docs/architecture.md](docs/architecture.md) explains how everything fits together and why.
+
+## Working with Claude
+
+Claude reads `CLAUDE.md` and the rules in `.claude/rules/` by itself. Write facts about your app into
+`CLAUDE.md`. Two skills cover the work around a change:
+
+- `/new-project` turns a fresh copy of the template into your project. You start it once.
+- `/finish-branch` runs the checks, gets a review if the change needs one, and gives you a link that
+  opens the pull request. Claude starts it at the end of its work.
+
 ## Commands
 
 | Command                | Does                                                                 |
@@ -27,6 +39,7 @@ separate website with its own build.
 | `npm test`             | Runs the unit tests                                                  |
 | `npm run test:browser` | Runs the browser tests on the last build                             |
 | `npm run format`       | Formats all files                                                    |
+| `npm run review:scope` | Tells whether a branch needs a review                                |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
