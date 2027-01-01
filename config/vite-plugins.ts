@@ -60,13 +60,18 @@ export function contentSecurityPolicy(servers: readonly string[]): Plugin {
     name: "template:content-security-policy",
     apply: "build",
     // It applies only to what follows in the page, so it has to be first.
-    transformIndexHtml: () => [
-      {
-        tag: "meta",
-        attrs: { "http-equiv": "Content-Security-Policy", content },
-        injectTo: "head-prepend",
-      },
-    ],
+    transformIndexHtml(html) {
+      // Without this tag, Vite may put the line into the body, where browsers ignore it.
+      if (!/<head[\s>]/iu.test(html))
+        throw new Error("The HTML page needs a <head> tag.");
+      return [
+        {
+          tag: "meta",
+          attrs: { "http-equiv": "Content-Security-Policy", content },
+          injectTo: "head-prepend",
+        },
+      ];
+    },
   };
 }
 

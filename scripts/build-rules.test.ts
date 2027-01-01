@@ -50,13 +50,16 @@ test("allows links and namespaces", () => {
   expect(findForeignRequests(files)).toEqual([]);
 });
 
-test("allows requests to the servers of the project only", () => {
-  const files = build({
-    "main.js":
-      "fetch(`https://api.example/x`);fetch(`https://api.example.evil/x`)",
-  });
+test("allows connections to the servers of the project, but no files from there", () => {
+  const servers = ["https://api.example"];
+  const count = (script: string) =>
+    findForeignRequests(build({ "main.js": script }), servers).length;
 
-  expect(findForeignRequests(files, ["https://api.example"])).toHaveLength(1);
+  expect(count("fetch(`https://api.example/x`)")).toBe(0);
+  expect(count("fetch(`https://api.example.evil/x`)")).toBe(1);
+  expect(count("fetch(`https://api.example@evil.example/x`)")).toBe(1);
+  expect(count("fetch(`https://evil.example/?u=https://api.example`)")).toBe(1);
+  expect(count("image.src=`https://api.example/x.png`")).toBe(1);
 });
 
 test("the first load includes everything except files that load on demand", () => {

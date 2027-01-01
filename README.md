@@ -43,7 +43,7 @@ your `index.html`. This means for your app:
   attributes in the HTML page, and `eval` are blocked. Setting `element.style` in code works.
 - **Pictures, sound and video:** files of the website and content created by the app itself work.
 
-The policy is not active in `npm run dev`. The browser tests run against the real builds and fail if
+The policy does not cover code in web workers. It is also not active in `npm run dev`. The browser tests run against the real builds and fail if
 the browser blocks something.
 
 Every build of the app also asks search engines not to list it. The landing page does not, so that

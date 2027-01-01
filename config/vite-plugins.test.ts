@@ -17,7 +17,7 @@ async function buildSite(files: Record<string, string>) {
     mkdtempSync(path.join(tmpdir(), "template-build-")),
   );
   const page =
-    '<script type="module" src="./main.js"></script><link rel="stylesheet" href="./a.css">';
+    '<head></head><script type="module" src="./main.js"></script><link rel="stylesheet" href="./a.css">';
   const site = { "index.html": page, "main.js": "", "a.css": "", ...files };
   for (const [name, content] of Object.entries(site)) {
     mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
@@ -69,7 +69,7 @@ const library = {
 
 test("fills in the project name and the line for search engines", async () => {
   const { html } = await buildSite({
-    "index.html": "<title>%PROJECT_NAME%</title>",
+    "index.html": "<head><title>%PROJECT_NAME%</title></head>",
     "main.js": "",
   });
 
@@ -88,6 +88,12 @@ test("puts the content security policy before everything that it has to cover", 
   expect(html.indexOf("Content-Security-Policy")).toBeLessThan(
     html.indexOf("<script"),
   );
+});
+
+test("refuses a page without a head", async () => {
+  await expect(
+    buildSite({ "index.html": "<header>Hello</header>" }),
+  ).rejects.toThrow("needs a <head>");
 });
 
 test.each([
@@ -149,11 +155,16 @@ test.each([
   ],
   [
     "a style sheet of another type",
-    { "index.html": '<link rel="stylesheet" href="./a.pcss">', "a.pcss": "" },
+    {
+      "index.html": '<head></head><link rel="stylesheet" href="./a.pcss">',
+      "a.pcss": "",
+    },
   ],
   [
     "a picture in the page",
-    { "index.html": '<img src="./node_modules/library/image.svg">' },
+    {
+      "index.html": '<head></head><img src="./node_modules/library/image.svg">',
+    },
   ],
   [
     "a picture by address",
@@ -176,7 +187,10 @@ test.each([
   ],
   [
     "an inlined picture in the page",
-    { "index.html": '<img src="./node_modules/library/image.svg?inline">' },
+    {
+      "index.html":
+        '<head></head><img src="./node_modules/library/image.svg?inline">',
+    },
   ],
   [
     "an inlined picture by address",
