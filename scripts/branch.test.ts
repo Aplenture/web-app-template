@@ -139,7 +139,7 @@ test("prepares a release without a commit", async () => {
   expect((await run("release", "1.4.0")).ok).toBe(true);
   for (const file of ["package.json", "package-lock.json"]) {
     const text = readFileSync(path.join(folder, file), "utf8");
-    expect(text.match(/"version": "1.4.0"/gu)).toHaveLength(2);
+    expect(JSON.parse(text)).toEqual(packageFile("1.4.0"));
   }
   expect(remoteRefs()).toBe(before);
   expect((await run("version")).output).toBe("1.3.0+1\n");
@@ -225,8 +225,13 @@ function commit(message: string) {
   git("commit", "--quiet", "--allow-empty", "-m", message);
 }
 
+/** With the parts of package.json and package-lock.json that contain the version. */
+function packageFile(version: string) {
+  return { version, packages: { "": { version } } };
+}
+
 function commitVersion(version: string) {
-  const content = JSON.stringify({ version, packages: { "": { version } } });
+  const content = JSON.stringify(packageFile(version));
   for (const file of ["package.json", "package-lock.json"]) {
     writeFileSync(path.join(folder, file), content);
     git("add", file);
