@@ -117,3 +117,11 @@ test("changes only the version of the project itself", () => {
     JSON.parse(setVersion(JSON.stringify({ ...before, packages }), "1.4.0")),
   ).toEqual({ ...after, packages: { ...packages, "": after } });
 });
+
+test.each(["  ", "    ", "\t"])("keeps the indentation %j", (indentation) => {
+  const text = (version: string) =>
+    `${JSON.stringify({ name: "app", version }, null, indentation)}\n`;
+
+  // Otherwise the check of the formatting would stop every release of such a project.
+  expect(setVersion(text("1.3.0"), "1.4.0")).toBe(text("1.4.0"));
+});

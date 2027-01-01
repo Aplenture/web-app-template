@@ -110,7 +110,9 @@ export function setVersion(json: string, version: string): string {
   content.version = version;
   const root = content.packages?.[""];
   if (root) root.version = version;
-  return `${JSON.stringify(content, null, 2)}\n`;
+  // A project may format its files with another indentation.
+  const indentation = /^[ \t]+/mu.exec(json)?.[0];
+  return `${JSON.stringify(content, null, indentation)}\n`;
 }
 
 /** Returns what is wrong with the form of the name of a branch. */
