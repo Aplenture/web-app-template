@@ -1,6 +1,9 @@
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
+  /* Otherwise iPhones enlarge some texts in landscape. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -8,5 +11,11 @@ body {
   place-items: center;
   min-height: 100dvh;
   margin: 0;
+  /* Keeps the content away from the camera cutout and the rounded corners of a phone. */
+  padding: max(1rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   text-align: center;
 }

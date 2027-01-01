@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Your app is in `src/app/`, and its name is in `app.config.ts`. The landing page in `src/landing/` is a
+Your app is in `src/app/`, its texts are in `src/texts/app/`, and its name is in `app.config.ts`. The landing page in `src/landing/` is a
 separate website with its own build.
 
 ## Commands
@@ -28,6 +28,36 @@ separate website with its own build.
 | `npm run format`       | Formats all files                                                    |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
+
+## Texts and languages
+
+The website appears in the language of the visitor's browser, or in English if that language is
+missing. Every visible text belongs into `src/texts/`, with one file per language.
+
+To add a language, add its code to `languages` in `app.config.ts` and a file such as `fr.ts` to each
+folder in `src/texts/`. Start with a copy of `de.ts`. The checks name every missing text and file.
+
+For a text with a number, use `plural`, as in `clicks` in the sample texts.
+
+## Stored data
+
+All builds of your app run on one website and share the storage of the browser. Use the storage from
+`src/core/storage.ts`, as in `src/app/main.ts`. The linter refuses `localStorage` and similar. This
+storage keeps the builds apart:
+
+- Every release, every branch and `main` has its own data.
+- On its first start, a build copies the data of the newest release that this visitor has used. A
+  release copies only from earlier releases. After that, the two no longer affect each other.
+- When the format of your data changes, add a migration in `src/app/stored-data.ts`. It converts the
+  old data on the next start. A migration that fails changes nothing.
+- If you take back a migration in `main` or a branch, its data is replaced by a new copy.
+
+Set `id` in `app.config.ts` once, before the first release. A different `id` means empty storage.
+
+## Screen sizes
+
+The browser tests run in every language on a desktop, a phone in portrait and a phone in landscape.
+They fail if a page is wider than the screen.
 
 ## What a build may load
 

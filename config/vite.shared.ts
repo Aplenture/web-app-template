@@ -6,6 +6,12 @@ import { ownCodeOnly, ownPreloadHelper, projectName } from "./vite-plugins.ts";
 
 export const repository = realpathSync(path.resolve(import.meta.dirname, ".."));
 
+if (!/^[a-z\d-]+$/u.test(appConfig.id)) {
+  throw new Error(
+    "app.config.ts: id may contain only small letters, digits and hyphens",
+  );
+}
+
 /** The landing page and the app are built separately, but with the same rules. */
 export function productConfig(
   product: "landing" | "app",
