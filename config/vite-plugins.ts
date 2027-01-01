@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, PreviewServer } from "vite";
+import type { Versions } from "../src/landing/versions.ts";
 
 const preloadHelperId = "\0vite/preload-helper.js";
 /** Vite calls the second function when the build moves the first use of a file into the import. */
@@ -19,6 +20,38 @@ export function projectName(name: string): Plugin {
     name: "template:project-name",
     transformIndexHtml: (html) =>
       html.replaceAll("%PROJECT_NAME%", () => escaped),
+  };
+}
+
+/** Makes the background picture of the project available in style sheets as url("background"). */
+export function background(repository: string, file: string): Plugin {
+  const picture = path.join(repository, file);
+  if (!existsSync(picture))
+    throw new Error(`app.config.ts: the background "${file}" does not exist`);
+  return {
+    name: "template:background",
+    config: () => ({
+      resolve: { alias: [{ find: /^background$/u, replacement: picture }] },
+    }),
+  };
+}
+
+/** Adds src/core/dev-mode.ts to the page. The development server has no builds and does not need it. */
+export function devMode(): Plugin {
+  return {
+    name: "template:dev-mode",
+    apply: "build",
+    transformIndexHtml: {
+      order: "pre",
+      handler: () => [
+        {
+          tag: "script",
+          attrs: { type: "module", src: "../core/dev-mode.ts" },
+          // It has to run before the code of the app.
+          injectTo: "head-prepend",
+        },
+      ],
+    },
   };
 }
 
@@ -181,5 +214,23 @@ export function templateLicense(repository: string): Plugin {
         source,
       });
     },
+  };
+}
+
+/**
+ * Answers requests for versions.json with an example, because only the deploy writes the real file.
+ * It works in the development server and in the browser tests, and never reaches a build.
+ */
+export function exampleVersions(versions: Versions): Plugin {
+  const addTo = (server: Pick<PreviewServer, "middlewares">) => {
+    server.middlewares.use("/versions.json", (_request, response) => {
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify(versions));
+    });
+  };
+  return {
+    name: "template:example-versions",
+    configureServer: addTo,
+    configurePreviewServer: addTo,
   };
 }

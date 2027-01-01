@@ -4,7 +4,8 @@
     "scripts/{pull-request,review-scope,setup}.ts",
     "src/*/index.html",
     "src/**/*.e2e.ts",
-    "src/app/main.ts",
+    "src/*/main.ts",
+    "src/core/dev-mode.ts",
     "config/vite.{landing,app}.ts",
     "scripts/{branch,check,check-branch,check-build,check-repository,pre-commit,version}.ts"
   ],

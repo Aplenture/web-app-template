@@ -5,7 +5,10 @@ import { appUrl, landingUrl } from "./playwright.ts";
 interface Fixtures {
   landingUrl: string;
   appUrl: string;
-  /** Makes the app available as another build, such as "releases/1.3.0", and returns its address. */
+  /**
+   * Makes the app available as another build, such as "releases/1.3.0", and returns its address. It
+   * is also available next to the landing page, as on the website.
+   */
   serveBuild: (build: string) => Promise<string>;
   /** Fails a test when the page reports an error or contacts another website. */
   cleanPage: undefined;
@@ -17,12 +20,15 @@ export const test = base.extend<Fixtures>({
   serveBuild: async ({ context }, use) => {
     await use(async (build) => {
       const url = new URL(`/${build}/`, appUrl).href;
-      await context.route(`${url}**`, async (route) => {
-        const original = route.request().url().replace(url, appUrl);
-        await route.fulfill({
-          response: await route.fetch({ url: original }),
+      const nextToLanding = new URL(`/${build}/`, landingUrl).href;
+      const serve = (address: string) =>
+        context.route(`${address}**`, async (route) => {
+          const original = route.request().url().replace(address, appUrl);
+          await route.fulfill({
+            response: await route.fetch({ url: original }),
+          });
         });
-      });
+      await Promise.all([serve(url), serve(nextToLanding)]);
       return url;
     });
   },

@@ -4,6 +4,7 @@ import path from "node:path";
 import { build } from "vite";
 import { expect, test } from "vitest";
 import {
+  background,
   contentSecurityPolicy,
   noIndex,
   ownCodeOnly,
@@ -216,5 +217,11 @@ test.each([
 ])("refuses %s", async (_name, files) => {
   await expect(buildSite({ ...library, ...files })).rejects.toThrow(
     /not from this repository|checked for third-party/u,
+  );
+});
+
+test("names a background picture that does not exist", () => {
+  expect(() => background(".", "missing.svg")).toThrow(
+    '"missing.svg" does not exist',
   );
 });

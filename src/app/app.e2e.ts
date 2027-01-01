@@ -35,6 +35,20 @@ test("a build starts with the data of the newest release and then keeps its own"
   await expect(count).toContainText("2");
 });
 
+for (const [build, search] of [
+  ["main", "?dev"],
+  ["branches/1.3.1-login", "?dev"],
+  ["releases/1.3.0", ""],
+] as const) {
+  test(`${build} starts with "${search}"`, async ({ page, serveBuild }) => {
+    const url = await serveBuild(build);
+    await page.goto(url);
+    await expect(page.locator("#count")).not.toBeEmpty();
+
+    expect(page.url()).toBe(url + search);
+  });
+}
+
 test("works without storage, but says so", async ({ page, appUrl }) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
