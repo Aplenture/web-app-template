@@ -2,6 +2,7 @@
  * Permanent storage for an app. All builds of an app share the storage of one website, so every
  * build gets a database of its own, and no build can change the data of another.
  */
+import { byNumber, findBuild } from "./build.ts";
 
 /** Changes stored data from one format to the next. */
 export interface Migration {
@@ -33,7 +34,6 @@ const migrationStore = "migrations";
 /** How long the browser may take to open a database, in milliseconds. */
 const patience = 5000;
 const releases = "releases/";
-const byNumber = new Intl.Collator("en", { numeric: true });
 
 /**
  * Opens the storage of the running build. On its first start, a build gets a copy of the data of
@@ -82,13 +82,6 @@ export async function deleteOtherBranches(
   await Promise.all(
     names.map((name) => finished(indexedDB.deleteDatabase(name))),
   );
-}
-
-/** Returns "main", "branches/<name>" or "releases/<version>". Any other folder counts as a build. */
-function findBuild(pathname: string): string {
-  const folder = pathname.slice(0, pathname.lastIndexOf("/") + 1);
-  const build = /\/(main|(?:branches|releases)\/[^/]+)\/$/u.exec(folder)?.[1];
-  return build ?? folder;
 }
 
 function databaseName(appId: string, build: string): string {
@@ -238,6 +231,8 @@ function createStorage<Data>(database: IDBDatabase): AppStorage<Data> {
       transaction.addEventListener("complete", () => resolve());
       transaction.addEventListener("abort", () => reject(transaction.error));
       action(transaction.objectStore(valueStore));
+      // Otherwise the browser may drop the change if the visitor leaves the page right now.
+      transaction.commit();
     });
   return {
     get: async (key) =>

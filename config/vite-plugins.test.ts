@@ -4,7 +4,9 @@ import path from "node:path";
 import { build } from "vite";
 import { expect, test } from "vitest";
 import {
+  background,
   contentSecurityPolicy,
+  devMode,
   noIndex,
   ownCodeOnly,
   ownPreloadHelper,
@@ -18,7 +20,13 @@ async function buildSite(files: Record<string, string>) {
   );
   const page =
     '<head></head><script type="module" src="./main.js"></script><link rel="stylesheet" href="./a.css">';
-  const site = { "index.html": page, "main.js": "", "a.css": "", ...files };
+  const site = {
+    "index.html": page,
+    "main.js": "",
+    "a.css": "",
+    "src/core/dev-mode.ts": "",
+    ...files,
+  };
   for (const [name, content] of Object.entries(site)) {
     mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     writeFileSync(path.join(root, name), content);
@@ -38,6 +46,7 @@ async function buildSite(files: Record<string, string>) {
     plugins: [
       projectName('A & "B"'),
       noIndex(),
+      devMode(root),
       contentSecurityPolicy(["https://api.example.com"]),
       ownPreloadHelper(),
       ownCodeOnly(root),
@@ -88,6 +97,21 @@ test("puts the content security policy before everything that it has to cover", 
   expect(html.indexOf("Content-Security-Policy")).toBeLessThan(
     html.indexOf("<script"),
   );
+});
+
+test("runs the code for ?dev before any file of the app", async () => {
+  const { html } = await buildSite({
+    "src/core/dev-mode.ts": "console.log(0);",
+    "main.js": 'import "./shared.js"; import("./later.js");',
+    "later.js": 'import "./shared.js"; console.log(2);',
+    "shared.js": "console.log(1);",
+  });
+  const scripts = [...html.matchAll(/<script[^>]*src="([^"]*)"/gu)];
+
+  expect(scripts.map(([, file]) => file)).toEqual([
+    expect.stringMatching(/^\.\/assets\/dev-mode-/u),
+    expect.stringMatching(/^\.\/assets\/index-/u),
+  ]);
 });
 
 test("refuses a page without a head", async () => {
@@ -216,5 +240,11 @@ test.each([
 ])("refuses %s", async (_name, files) => {
   await expect(buildSite({ ...library, ...files })).rejects.toThrow(
     /not from this repository|checked for third-party/u,
+  );
+});
+
+test("names a background picture that does not exist", () => {
+  expect(() => background(".", "missing.svg")).toThrow(
+    '"missing.svg" does not exist',
   );
 });

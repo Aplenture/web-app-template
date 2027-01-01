@@ -82,6 +82,30 @@ the browser blocks something.
 Every build of the app also asks search engines not to list it. The landing page does not, so that
 people can find it.
 
+## Landing page
+
+The landing page shows the name of your project, a Play button and the version that it starts. Play
+starts the newest release, or `main` as long as there is no release. A click on the version opens a
+menu with `main`, all branches and all releases.
+
+To use your own background picture, put it into `src/app/` and enter its path as `background` in
+`app.config.ts`. The landing page may have 50 kB including the picture, so choose a compressed format
+such as SVG, WebP or AVIF.
+
+The landing page reads the versions from a file named `versions.json` on the website. `npm run dev:landing` and
+the browser tests use an example instead, so the builds in that menu do not start there.
+
+## Development functions
+
+The address of `main` and of every branch always ends with `?dev`, also if a visitor leaves it out. A
+release does not have it. Use this for functions that only you need, such as a button that skips a level:
+
+```ts
+if (new URLSearchParams(location.search).has("dev")) showTestButtons();
+```
+
+This hides the functions, but does not protect them. Anyone can add `?dev` to the address of a release.
+
 ## Texts and languages
 
 The website appears in the language of the visitor's browser, or in English if that language is

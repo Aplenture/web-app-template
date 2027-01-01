@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { Plugin } from "vite";
+import { normalizePath, type Plugin, type PreviewServer } from "vite";
+import type { Versions } from "../src/landing/versions.ts";
 
 const preloadHelperId = "\0vite/preload-helper.js";
 /** Vite calls the second function when the build moves the first use of a file into the import. */
@@ -19,6 +20,50 @@ export function projectName(name: string): Plugin {
     name: "template:project-name",
     transformIndexHtml: (html) =>
       html.replaceAll("%PROJECT_NAME%", () => escaped),
+  };
+}
+
+/** Makes the background picture of the project available in style sheets as url("background"). */
+export function background(repository: string, file: string): Plugin {
+  const picture = normalizePath(path.join(repository, file));
+  if (!existsSync(picture))
+    throw new Error(`app.config.ts: the background "${file}" does not exist`);
+  return {
+    name: "template:background",
+    config: () => ({
+      resolve: { alias: [{ find: /^background$/u, replacement: picture }] },
+    }),
+  };
+}
+
+/**
+ * Adds src/core/dev-mode.ts to the page. The development server has no builds and does not need it.
+ * It has to come before contentSecurityPolicy, whose line must be the first in the page.
+ */
+export function devMode(repository: string): Plugin {
+  // Vite writes paths with "/" on every system.
+  const file = normalizePath(path.join(repository, "src/core/dev-mode.ts"));
+  return {
+    name: "template:dev-mode",
+    apply: "build",
+    // As a script in the HTML page, it would become part of the code of the app. Files that the app
+    // shares with code it loads on demand would then run first.
+    buildStart() {
+      this.emitFile({ type: "chunk", id: file, name: "dev-mode" });
+    },
+    transformIndexHtml(_html, { bundle = {} }) {
+      const script = Object.values(bundle).find(
+        (output) => output.type === "chunk" && output.facadeModuleId === file,
+      );
+      if (!script) throw new Error("The build has no file for dev-mode.ts.");
+      return [
+        {
+          tag: "script",
+          attrs: { type: "module", src: `./${script.fileName}` },
+          injectTo: "head-prepend",
+        },
+      ];
+    },
   };
 }
 
@@ -181,5 +226,23 @@ export function templateLicense(repository: string): Plugin {
         source,
       });
     },
+  };
+}
+
+/**
+ * Answers requests for versions.json with an example, because only the deploy writes the real file.
+ * It works in the development server and in the browser tests, and never reaches a build.
+ */
+export function exampleVersions(versions: Versions): Plugin {
+  const addTo = (server: Pick<PreviewServer, "middlewares">) => {
+    server.middlewares.use("/versions.json", (_request, response) => {
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify(versions));
+    });
+  };
+  return {
+    name: "template:example-versions",
+    configureServer: addTo,
+    configurePreviewServer: addTo,
   };
 }

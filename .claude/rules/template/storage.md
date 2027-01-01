@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/core/storage*"
+  - "src/core/build.ts"
   - "src/app/**/*.ts"
 ---
 

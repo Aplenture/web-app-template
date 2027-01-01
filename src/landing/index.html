@@ -9,10 +9,25 @@
     <title>%PROJECT_NAME%</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.ts"></script>
   </head>
   <body>
     <main>
       <h1>%PROJECT_NAME%</h1>
+      <a id="play" hidden></a>
+      <p id="problem" role="alert"></p>
     </main>
+    <footer>
+      <button id="version" type="button" aria-haspopup="dialog" hidden></button>
+    </footer>
+    <dialog id="menu" aria-labelledby="menu-title">
+      <div id="menu-content">
+        <header>
+          <h2 id="menu-title"></h2>
+          <button id="close-menu" type="button"></button>
+        </header>
+        <div id="builds"></div>
+      </div>
+    </dialog>
   </body>
 </html>

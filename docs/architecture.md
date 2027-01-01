@@ -9,7 +9,7 @@ The landing page and the app are separate products in one repository, each with 
 
 |            | Landing page                                     | App                                                |
 | ---------- | ------------------------------------------------ | -------------------------------------------------- |
-| Purpose    | Shows the name of the project                    | The project itself                                 |
+| Purpose    | Starts a build of the app                        | The project itself                                 |
 | Source     | `src/landing/`                                   | `src/app/`                                         |
 | Comes from | The template, the same in every project          | The project                                        |
 | Build      | `dist/landing/`, for the top folder of a website | `dist/app/`, for any subfolder of the same website |
@@ -21,10 +21,44 @@ The landing page and the app are separate products in one repository, each with 
   own folder. An absolute path would lead out of that folder, so the browser tests run the app in a
   subfolder.
 
+## Landing page
+
+The landing page finds the builds of the app in `versions.json`, a file in the top folder of the
+website. It is not part of a build. `src/landing/versions.ts` defines its content:
+
+```json
+{
+  "main": "1.3.0+431",
+  "branches": { "1.3.1-login": "1.3.1+428" },
+  "releases": ["1.2.0", "1.3.0"]
+}
+```
+
+- **Addresses:** the builds are in `main/`, `branches/<name>/` and `releases/<version>/`, relative to the
+  landing page.
+- **Play** starts the newest release, compared by number, or `main` until there is one.
+- **The version** in the corner is the one that Play starts, and also the button that opens the menu with
+  all builds.
+- **Without the file**, the page shows a message and no Play button. Starting `main` instead could send
+  visitors of a released app to a test build.
+- **Cleanup:** the page deletes the stored data of branches that are not in the file, but only after it
+  has loaded. A branch that is missing there by mistake loses its data in the browser.
+- **Always current:** the browser asks the server on every visit whether the file has changed.
+- **Example:** the development server and the browser tests get an example from `config/vite.landing.ts`.
+
+## Development functions
+
+`main` and branches run with `?dev` in the address. The menu links contain it, and the build adds
+`src/core/dev-mode.ts` to the page of the app, which completes an address without it. It is a file of
+its own, so that it runs before all code of the app, and it does not load the page again. The app needs
+no code for this, and the folder on the website decides, so the same build behaves correctly as a branch
+and as a release.
+
 ## Settings
 
 `app.config.ts` contains everything a project sets, and `src/core/settings.ts` explains each value. The
-build replaces `%PROJECT_NAME%` in the HTML pages with the name.
+build replaces `%PROJECT_NAME%` in the HTML pages with the name, and `url("background")` in style sheets
+of the landing page with the background picture.
 
 ## Versions
 
@@ -59,10 +93,10 @@ folder of the build. The linter forbids direct access to the browser storage out
 
 ## Languages
 
-The code for languages exists once in `src/core/language.ts`. The texts of the
-app are in `src/texts/app/`, with one file per language. The type check finds missing texts, and a visitor downloads only the language that is
-shown. Without a language that fits, it is English. The browser itself knows the rules for numbers and
-plurals, so no package is needed.
+The code for languages exists once in `src/core/language.ts`. The texts are in
+`src/texts/landing/` and `src/texts/app/`, with one file per language. The type check finds missing
+texts, and a visitor downloads only the language that is shown. Without a language that fits, it is
+English. The browser itself knows the rules for numbers and plurals, so no package is needed.
 
 ## No third-party code
 
@@ -154,7 +188,7 @@ Because a review costs usage, `npm run review:scope` decides by the changed file
 | Owner    | Files                                                                                                                 |
 | -------- | --------------------------------------------------------------------------------------------------------------------- |
 | Project  | `src/app/`, `src/texts/app/`, `app.config.ts`, `CLAUDE.md`, `README.md`, and every doc, rule and skill it adds        |
-| Both     | `package.json` and the short config files in the top folder                                                           |
+| Both     | `src/texts/landing/`, `package.json` and the short config files in the top folder                                     |
 | Template | Everything else, such as `scripts/`, `config/`, `src/core/`, `src/landing/`, `.github/` and `.claude/rules/template/` |
 
 If a project needs a change in a file of the template, the change belongs in the template. All other

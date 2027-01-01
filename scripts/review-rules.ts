@@ -20,7 +20,7 @@ const harmless =
  * weaken a check without a notice.
  */
 const sensitive =
-  /^(\.github|\.githooks|scripts)\/|^config\/|^(\.oxlintrc|knip|tsconfig)\.json$|^src\/core\/.*storage/u;
+  /^(\.github|\.githooks|scripts)\/|^config\/|^(\.oxlintrc|knip|tsconfig)\.json$|^src\/core\/(.*storage|build\.ts$)/u;
 
 export function findSensitiveFiles(changes: readonly Change[]): string[] {
   return changes
