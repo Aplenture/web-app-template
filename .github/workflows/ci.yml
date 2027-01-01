@@ -51,6 +51,9 @@ jobs:
           # Only to ask which of two branches with the same number came first.
           GITHUB_TOKEN: ${{ github.token }}
 
+      # Only a warning. It compares with the last update, so it needs the whole history as well.
+      - run: node scripts/check-template.ts
+
       # Without scripts, no package runs code here, and the Git hooks stay off.
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps --only-shell chromium

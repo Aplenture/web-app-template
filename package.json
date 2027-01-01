@@ -24,6 +24,7 @@
     "review:scope": "node scripts/review-scope.ts",
     "pull-request": "node scripts/pull-request.ts",
     "setup": "node scripts/setup.ts",
+    "update:template": "node scripts/update-template.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "devDependencies": {
