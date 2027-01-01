@@ -5,7 +5,7 @@
     "src/**/*.e2e.ts",
     "src/app/main.ts",
     "config/vite.{landing,app}.ts",
-    "scripts/{check,check-build,check-repository,pre-commit}.ts"
+    "scripts/{check,check-build,check-repository,pre-commit,pull-request,review-scope,setup}.ts"
   ],
   "project": ["app.config.ts", "{src,config,scripts}/**/*.ts"]
 }
