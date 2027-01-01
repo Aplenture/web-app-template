@@ -62,6 +62,21 @@ to rename it.
 Merge pull requests only with "Create a merge commit" and keep the title that GitHub proposes for it.
 The next version depends on the branch names in these titles.
 
+## Releases
+
+Only you publish releases:
+
+1. Open **Actions** in your repository on GitHub, and choose **Release** on the left.
+2. Click **Run workflow**, keep the branch `main`, and enter the new version. After 1.3.0, this is 1.4.0
+   or 2.0.0. Every other number is refused.
+
+The workflow runs all checks, writes the version to `package.json`, and publishes a release with the tag
+`v1.4.0`, the finished app as `app.zip` and a list of the merged pull requests. If a check fails,
+nothing is published. If only the job "publish" fails, choose **Re-run failed jobs** within a day. If the
+message says that `main` has new commits, start a new release instead.
+
+Open branches keep their names and become part of the next release. New branches start again at 1.4.1.
+
 ## What a build may load
 
 Third-party code is allowed only as a dev dependency. A build that contains any fails.

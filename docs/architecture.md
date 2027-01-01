@@ -80,13 +80,32 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 
 ## GitHub Actions
 
-`ci.yml` runs all checks on every push and for pull requests from forks.
+`ci.yml` runs all checks on every push and for pull requests from forks. `release.yml` publishes a
+release.
 
 - **One job**, because GitHub rounds every job up to a full minute and private repositories have a limited
   number of free minutes.
 - **A new push cancels** the run of an older commit in the same branch.
-- **No secrets and no write access**, because the job runs code from the branch and from packages.
+- **No secrets and no write access** in `ci.yml`, because the job runs code from the branch and from packages.
 - **Only actions made by GitHub**, pinned to a commit, because other code could change without notice.
+
+### Releases
+
+`release.yml` is started by hand with the new version and has two jobs:
+
+| Job       | Does                                                                          | May write |
+| --------- | ----------------------------------------------------------------------------- | --------- |
+| `build`   | Checks the version, runs all checks on the new version, packs the app         | No        |
+| `publish` | Pushes the version commit and its tag, creates the release, starts the deploy | Yes       |
+
+- **Why two jobs:** the first one runs code from packages. The second one can change the repository, so
+  it installs nothing and treats the app only as a file.
+- **Only the next minor or major version** is accepted, so a typing error cannot create a wrong release.
+- **The checks run here again**, because GitHub starts no CI for a commit made with the built-in token.
+- **Commit and tag arrive together or not at all**, and only if `main` has not changed since the release
+  was started. So every released commit has passed the checks.
+- **Repeating the second job is safe.** It skips what an earlier attempt has already done.
+- **The deploy** starts only if the repository contains a `deploy.yml`.
 
 ## Rules for Claude
 

@@ -30,6 +30,9 @@ would then end in conflicts.
 Give write access only to people you trust with every password of the project. GitHub lets everyone with
 write access read them through a workflow.
 
+Do not protect `main` with a rule that requires a pull request. The release workflow could then not
+push its commit.
+
 ## 3. Allow Claude its own branch names
 
 Skip this if you do not use projects in Claude. A Claude thread starts with a branch name such as
@@ -38,6 +41,11 @@ Claude:
 
 > You may push branches under other names than the preset `claude/...` branch. I open pull requests
 > myself.
+
+## 4. Publish the first release
+
+A new project has the version 0.0.0. When your app is ready for visitors, publish 0.1.0 or 1.0.0, as the
+section "Releases" in `README.md` describes.
 
 ## Costs on GitHub
 

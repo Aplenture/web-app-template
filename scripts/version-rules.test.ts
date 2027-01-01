@@ -3,9 +3,11 @@ import {
   findMergedBranches,
   findEarlierBranch,
   findFormProblem,
+  findReleaseProblem,
   findSameNumber,
   needsVersion,
   nextBranch,
+  setVersion,
   shownVersion,
   topicOf,
 } from "./version-rules.ts";
@@ -88,4 +90,30 @@ test("keeps the topic when a branch gets a new name", () => {
   expect(topicOf("claude/Project-thread")).toBe("project-thread");
   expect(topicOf("3d-view")).toBe("3d-view");
   expect(topicOf("1.3.1")).toBe("branch");
+});
+
+test("a release raises the minor or the major version by one", () => {
+  expect(findReleaseProblem("1.4.0", "1.3.0")).toBeUndefined();
+  expect(findReleaseProblem("2.0.0", "1.3.0")).toBeUndefined();
+  expect(findReleaseProblem("0.10.0", "0.9.0")).toBeUndefined();
+});
+
+test.each(["", "1.3.0", "1.3.1", "1.5.0", "2.1.0", "3.0.0", "v1.4.0", "1.4"])(
+  "refuses the release %j after 1.3.0",
+  (version) => {
+    expect(findReleaseProblem(version, "1.3.0")).toContain("1.4.0 or 2.0.0");
+  },
+);
+
+test("changes only the version of the project itself", () => {
+  const before = { name: "app", version: "1.3.0" };
+  const after = { name: "app", version: "1.4.0" };
+  const packages = { "": before, "node_modules/a": before };
+
+  expect(JSON.parse(setVersion(JSON.stringify(before), "1.4.0"))).toEqual(
+    after,
+  );
+  expect(
+    JSON.parse(setVersion(JSON.stringify({ ...before, packages }), "1.4.0")),
+  ).toEqual({ ...after, packages: { ...packages, "": after } });
 });

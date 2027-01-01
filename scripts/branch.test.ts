@@ -1,7 +1,7 @@
 /** Runs the scripts for versions in a real repository with a remote, as on GitHub. */
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -133,6 +133,76 @@ test("refuses an incomplete history, and a new branch completes it", async () =>
   folder = path.dirname(folder);
 });
 
+test("prepares a release without a commit", async () => {
+  const before = remoteRefs();
+
+  expect((await run("release", "1.4.0")).ok).toBe(true);
+  for (const file of ["package.json", "package-lock.json"]) {
+    const text = readFileSync(path.join(folder, file), "utf8");
+    expect(text.match(/"version": "1.4.0"/gu)).toHaveLength(2);
+  }
+  expect(remoteRefs()).toBe(before);
+  expect((await run("version")).output).toBe("1.3.0+1\n");
+});
+
+test("publishes a release, and a second attempt changes nothing", async () => {
+  expect((await run("release", "--publish", "1.4.0")).ok).toBe(true);
+  const published = remoteRefs();
+  expect(published).toMatch(
+    /^(\w+)\trefs\/heads\/main\n\1\trefs\/tags\/v1\.4\.0\n$/u,
+  );
+  expect((await run("version", "v1.4.0")).output).toBe("1.4.0\n");
+  expect((await run("branch", "login")).output).toContain("1.4.1-login");
+
+  // GitHub repeats a failed job with the same commit, even if main has changed in the meantime.
+  git("switch", "--quiet", "--detach", "origin/main");
+  commit("Later");
+  git("push", "--quiet", "origin", "HEAD:main");
+  const later = remoteRefs();
+  git("switch", "--quiet", "main");
+  git("reset", "--quiet", "--hard", "HEAD^");
+  clock += 60;
+  expect((await run("release", "--publish", "1.4.0")).ok).toBe(true);
+  expect(remoteRefs()).toBe(later);
+});
+
+test("publishes nothing if main has new commits or the tag is taken", async () => {
+  git("switch", "--quiet", "--detach");
+  commit("Later");
+  git("push", "--quiet", "origin", "HEAD:main");
+  git("switch", "--quiet", "main");
+  const later = remoteRefs();
+  const refused = await run("release", "--publish", "1.4.0");
+  expect(refused.ok).toBe(false);
+  expect(refused.output).toContain("new commits");
+  expect(remoteRefs()).toBe(later);
+
+  git("reset", "--quiet", "--hard", "origin/main");
+  git("push", "--quiet", "origin", "HEAD:refs/tags/v1.4.0");
+  const taken = remoteRefs();
+  const second = await run("release", "--publish", "1.4.0");
+  expect(second.ok).toBe(false);
+  expect(second.output).toContain("v1.4.0 already belongs to another commit");
+  expect(remoteRefs()).toBe(taken);
+});
+
+test("refuses a version that may not follow", async () => {
+  const before = remoteRefs();
+  const { ok, output } = await run("release", "--publish", "1.5.0");
+
+  expect(ok).toBe(false);
+  expect(output).toContain("1.4.0 or 2.0.0");
+  expect(remoteRefs()).toBe(before);
+});
+
+/** All branches and tags on the remote with their commits. */
+function remoteRefs(): string {
+  return execFileSync("git", ["ls-remote", "--heads", "--tags", "origin"], {
+    cwd: folder,
+    encoding: "utf8",
+  });
+}
+
 async function run(script: string, ...args: string[]) {
   const file = path.join(import.meta.dirname, `${script}.ts`);
   const child = spawn(process.execPath, [file, ...args], {
@@ -156,8 +226,11 @@ function commit(message: string) {
 }
 
 function commitVersion(version: string) {
-  writeFileSync(path.join(folder, "package.json"), JSON.stringify({ version }));
-  git("add", "package.json");
+  const content = JSON.stringify({ version, packages: { "": { version } } });
+  for (const file of ["package.json", "package-lock.json"]) {
+    writeFileSync(path.join(folder, file), content);
+    git("add", file);
+  }
   commit(version);
 }
 
