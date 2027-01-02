@@ -129,7 +129,8 @@ menu with `main`, all branches and all releases.
 
 To use your own background picture, put it into `src/app/` and enter its path as `background` in
 `app.config.ts`. The landing page may have 50 kB including the picture, so choose a compressed format
-such as SVG, WebP or AVIF.
+such as SVG, WebP or AVIF. The picture always fills the screen, and a phone held upright shows only its
+middle. So keep everything important there.
 
 The landing page reads the versions from a file named `versions.json` on the website. `npm run dev:landing` and
 the browser tests use an example instead, so the builds in that menu do not start there.
