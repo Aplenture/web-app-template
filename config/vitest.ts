@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     include: ["{config,scripts,src}/**/*.test.ts"],
     coverage: {
-      enabled: true,
+      // Only "npm run check" switches it on, because a single test file cannot reach the limits.
       // Files that only start something are covered by the browser tests or by running them.
       include: ["src/**/*.ts", "config/vite-plugins.ts", "scripts/*-rules.ts"],
       exclude: ["**/*.{test,e2e}.ts", "src/*/main.ts", "src/texts/**"],

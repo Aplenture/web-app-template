@@ -276,7 +276,7 @@ CI shows a warning if a project changes a file of the template after its setup o
   release. The script finds that commit by the content of the first commit of the project.
 - **Steps by hand:** the script prints the entries of `TEMPLATE_CHANGES.md` that are new for the project.
 - **Reviews:** files that are the same in the template need no second review, so `npm run review:scope`
-  leaves them out.
+  leaves them out. It also leaves out the files that the setup removes from a new project.
 
 `template-test.yml` exists only in the template. On every push, it creates a project from the last
 release, updates it and runs its checks. If they fail, `TEMPLATE_CHANGES.md` needs a new entry, or the change has to

@@ -13,17 +13,21 @@ const ownValues = ["name", "version", "license"];
 export function projectPath(file: string): string | undefined {
   const isProjectFile =
     /^(src\/app\/|src\/texts\/app\/|(app\.config\.ts|CLAUDE\.md|README\.md)$)/u;
-  const isTemplateOnly = templateOnlyFiles.some(
-    (only) => file === only || file.startsWith(`${only}/`),
-  );
   // npm creates this file again, because nobody can merge it.
   if (
     isProjectFile.test(file) ||
-    isTemplateOnly ||
+    isTemplateOnly(file) ||
     file === "package-lock.json"
   )
     return undefined;
   return file === "LICENSE" ? "LICENSE-TEMPLATE" : file;
+}
+
+/** The setup removes these files from every project. */
+export function isTemplateOnly(file: string): boolean {
+  return templateOnlyFiles.some(
+    (only) => file === only || file.startsWith(`${only}/`),
+  );
 }
 
 /** Projects may adapt the texts of the landing page and the short config files in the top folder. */

@@ -188,6 +188,13 @@ test("needs no second review for what comes from the template", () => {
   );
 });
 
+test("needs no review for the files that the setup removes", () => {
+  git("project", "switch", "--quiet", "--detach", "HEAD^");
+  expect(git("project", "log", "-1", "--format=%s")).toBe("Setup\n");
+
+  expect(run("review-scope", "HEAD^").output).toContain("No review needed");
+});
+
 test("reviews a deleted file of the project", () => {
   update();
   git("project", "rm", "--quiet", "--force", "scripts/game-levels.ts");
