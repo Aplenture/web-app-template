@@ -34,6 +34,13 @@ export function belongsToTemplate(file: string): boolean {
   );
 }
 
+/** Docs that every project gets from the template. Docs that a project adds are not in this list. */
+export function isTemplateDoc(file: string): boolean {
+  return /^(REVIEW\.md$|docs\/(architecture|setup)\.md$|\.claude\/(rules\/template|skills\/(finish-branch|update-template))\/)/u.test(
+    file,
+  );
+}
+
 /**
  * Prepares package.json for a merge by Git. Git alone reports a conflict as soon as both sides change
  * neighboring lines, such as two packages in the list. So this merges every value on its own. The

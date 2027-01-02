@@ -137,6 +137,7 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 | Prettier                      | Formatting                                                                             |
 | Knip                          | Unused files, exports and packages                                                     |
 | `scripts/repository-rules.ts` | English letters, no production dependencies, safe workflows                            |
+| `scripts/doc-rules.ts`        | Commands, files and links in the docs that do not exist                                |
 | Vitest                        | Unit tests and test coverage                                                           |
 | `scripts/build-rules.ts`      | The finished builds                                                                    |
 | Playwright                    | Browser tests on a desktop and on a phone in portrait and landscape, in every language |
@@ -145,6 +146,11 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 - **Git hooks** format and lint a commit and refuse a push to `main`. They can be bypassed on purpose,
   so they prevent mistakes, not attacks. A GitHub ruleset would need a paid plan for private
   repositories.
+- **Docs:** the check finds only references that lead nowhere. Whether a text is still right needs
+  judgement, so `/finish-branch` and the review look at that. No check demands a change of the docs in
+  every branch, because it could not tell whether that change is right.
+- **Docs of the template** are checked only in the template. A project may have deleted files that they
+  name.
 - **Claude Code hooks** are not used, because Claude's cloud threads do not run them. A rule that relied
   on them would silently not apply there.
 

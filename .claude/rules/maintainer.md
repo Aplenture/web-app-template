@@ -16,5 +16,7 @@ For Claude, only in the template repository. `/new-project` removes this file fr
   are merged line by line, so keep changes there small. Everything else belongs to the template.
 - If a file is needed only in this repository, add it to `templateOnlyFiles` in
   `scripts/setup-rules.ts`.
+- If projects get a new doc, add it to `isTemplateDoc` in `scripts/template-rules.ts`. Projects do not
+  check these docs for dead references, because they may have deleted files that the docs name.
 - Nothing may depend on a public repository or a paid GitHub plan, because projects can be private.
 - Docs for the project owner describe a project, not this repository.
