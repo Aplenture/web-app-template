@@ -37,8 +37,29 @@ would then end in conflicts.
 Give write access only to people you trust with every password of the project. GitHub lets everyone with
 write access read them through a workflow.
 
-Do not protect `main` with a rule that requires a pull request. The release workflow could then not
-push its commit.
+### Protect `main` if you like
+
+This is optional. It stops everyone with write access, including tools such as Claude, from overwriting
+or deleting the history of `main` by mistake. Strangers cannot push to your repository in any case. It
+does not protect the FTPS password either, because a workflow in any other branch can read it.
+
+GitHub offers it for public repositories, and for private ones only with a paid plan. Open **Settings**,
+**Rules**, **Rulesets**, and create a branch ruleset:
+
+1. Set the enforcement status to **Active**, and leave the bypass list empty.
+2. As the target, choose only the default branch. The deploy has to overwrite the branch `deploy-state`,
+   and GitHub has to delete merged branches.
+3. Check only **Restrict deletions** and **Block force pushes**.
+
+Do not switch on any of these rules, neither here nor in the older branch protection rules:
+
+| Rule                                    | Problem                                                       |
+| --------------------------------------- | ------------------------------------------------------------- |
+| Require a pull request before merging   | The release workflow pushes its commit directly to `main`     |
+| Require status checks to pass           | GitHub starts no CI for the commit of a release               |
+| Require signed commits                  | The commit of a release is not signed                         |
+| Restrict updates, also as "Lock branch" | It refuses the commit of a release                            |
+| Require linear history                  | It forbids the merge commits that the version numbers rely on |
 
 ## 3. Allow Claude its own branch names
 

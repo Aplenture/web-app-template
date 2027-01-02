@@ -144,8 +144,10 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 | actionlint, only on GitHub    | Mistakes in workflow files                                                             |
 
 - **Git hooks** format and lint a commit and refuse a push to `main`. They can be bypassed on purpose,
-  so they prevent mistakes, not attacks. A GitHub ruleset would need a paid plan for private
-  repositories.
+  so they prevent mistakes, not attacks.
+- **A GitHub ruleset for `main` is optional**, because private repositories need a paid plan for it. It
+  would not protect the FTPS password, which a workflow in any branch can read.
+  [Setup](setup.md) names the rules that fit and those that would block a release.
 - **Docs:** the check finds only references that lead nowhere. Whether a text is still right needs
   judgement, so `/finish-branch` and the review look at that. No check demands a change of the docs in
   every branch, because it could not tell whether that change is right.
@@ -176,6 +178,9 @@ release. `deploy.yml` brings the website in line with GitHub.
 
 - **Why two jobs:** the first one runs code from packages. The second one can change the repository, so
   it installs nothing and treats the app only as a file.
+- **Why no pull request:** everyone who can start a release could also merge its pull request, so it
+  would add a step but no protection. The release would also need a second workflow after the merge,
+  and GitHub would not start CI for the pull request by itself.
 - **Only the next minor or major version** is accepted, so a typing error cannot create a wrong release.
 - **The checks run here again**, because GitHub starts no CI for a commit made with the built-in token.
 - **Commit and tag arrive together or not at all**, and only if `main` has not changed since the release
