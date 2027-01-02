@@ -9,6 +9,7 @@ import {
   parseChanges,
   reviewLevel,
 } from "./review-rules.ts";
+import { isTemplateOnly } from "./template-rules.ts";
 
 const base = process.argv[2] ?? "origin/main";
 
@@ -35,8 +36,9 @@ console.log(
 );
 
 /**
- * A template update brings files that were already reviewed in the template. The update has loaded
- * that version of the template, and everything that is the same there needs no second review.
+ * The setup of a project removes files that only the template needs. A template update brings files
+ * that were already reviewed in the template. The update has loaded that version of the template, and
+ * everything that is the same there needs no second review.
  */
 function findReviewedFiles(): (file: string) => boolean {
   if (!existsSync(".template.json")) return () => false;
@@ -44,12 +46,17 @@ function findReviewedFiles(): (file: string) => boolean {
     readFileSync(".template.json", "utf8"),
   );
   const tag = `refs/template/v${settings.version}`;
-  if (gitLines("for-each-ref", tag).length === 0) return () => false;
+  if (gitLines("for-each-ref", tag).length === 0) return isRemoved;
   const different = new Set(
     git("diff", "--name-only", "-z", "--no-renames", tag, "HEAD").split("\0"),
   );
   // A file of the project that this branch deletes is missing on both sides, too.
   const isFromTemplate = (file: string) =>
     gitLines("log", "-1", "--format=%H", tag, "--", file).length > 0;
-  return (file) => !different.has(file) && isFromTemplate(file);
+  return (file) =>
+    isRemoved(file) || (!different.has(file) && isFromTemplate(file));
+}
+
+function isRemoved(file: string): boolean {
+  return isTemplateOnly(file) && !existsSync(file);
 }

@@ -11,7 +11,7 @@ const groups = [
     Formatting: "prettier --check .",
     "Unused code": "knip",
     "Repository rules": "node scripts/check-repository.ts",
-    "Unit tests": "npm run --silent test",
+    "Unit tests": "npm run --silent test -- --coverage",
   },
   {
     "Landing page build": "npm run --silent build:landing",
