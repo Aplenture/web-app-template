@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { findDeadReferences } from "./doc-rules.ts";
 import {
   findForeignLetters,
   findProductionDependencies,
@@ -23,6 +25,16 @@ const files = listed.filter((file) =>
 const packageJson: Record<string, unknown> = JSON.parse(
   readFileSync("package.json", "utf8"),
 );
+const repository = {
+  files,
+  // A project with its own server can have a second package.json.
+  scripts: files
+    .filter((file) => path.basename(file) === "package.json")
+    .flatMap((file) =>
+      Object.keys(JSON.parse(readFileSync(file, "utf8")).scripts ?? {}),
+    ),
+  read: (file: string) => readFileSync(file, "utf8"),
+};
 const problems = findProductionDependencies(packageJson);
 
 for (const file of listed) {
@@ -38,6 +50,7 @@ for (const file of files) {
   // Binary files such as images contain a zero byte and have no readable text.
   const text = content.includes(0) ? "" : content.toString("utf8");
   problems.push(...findForeignLetters(file, text));
+  problems.push(...findDeadReferences(file, repository));
   if (/^\.github\/.*\.ya?ml$/u.test(file))
     problems.push(...findWorkflowProblems(file, text));
 }

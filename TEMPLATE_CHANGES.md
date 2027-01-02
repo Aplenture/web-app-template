@@ -10,6 +10,9 @@ Add new entries directly below this comment, newest first. Every entry is one it
   **Do this:** the exact steps in the project.
 -->
 
+- **What changed:** `npm run check` fails if a doc names an npm script, a path or a link that does not
+  exist.
+  **Do this:** run `npm run check`, and correct every place it names in the docs of the project.
 - **What changed:** the landing page has a background picture, which is a new required setting.
   **Do this:** add `background: "src/landing/background.svg"` to `app.config.ts`, or the path of a
   picture of the project.

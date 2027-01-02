@@ -11,7 +11,7 @@ All builds of the app share the browser storage of one website. `src/core/storag
 a database of its own, and a new build starts with a copy of the data of the newest release.
 
 - Store data only through `openStorage`, and declare every value in `StoredData` in
-  `src/app/stored-data.ts`.
+  `stored-data.ts` of the app.
 - When the name, type or meaning of a stored value changes, add a migration at the end of `migrations`.
   A new value needs none, but the code must accept that it is missing.
 - Never change, remove or reorder a migration that is in a release. Before that, give it a new name

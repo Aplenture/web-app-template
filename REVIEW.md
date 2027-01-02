@@ -12,7 +12,8 @@ Report a finding as important only if it would cause one of these:
 - A wrong version is released, or wrong files are uploaded or deleted.
 - Third-party code or assets reach a build in a way the checks do not notice.
 - An existing project breaks through a template update, and `TEMPLATE_CHANGES.md` has no step for it.
-- The change does not do what its commit messages say, or docs describe something that does not exist.
+- The change does not do what its commit messages say, or docs describe something that does not exist or
+  still describe the behaviour from before the change.
 
 Everything else is a nit at most. Report at most five nits.
 
