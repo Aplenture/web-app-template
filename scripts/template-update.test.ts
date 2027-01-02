@@ -43,6 +43,7 @@ beforeAll(() => {
     "TEMPLATE_CHANGES.md": "<!-- -->\n",
     "CLAUDE.md": "Template\n",
     LICENSE: "MIT 2026\n",
+    "docs/template.md": "See `src/app/old.ts`.\n",
     "src/core/code.ts": lines,
     "src/core/removed.ts": "removed\n",
     "src/app/main.ts": "sample\n",
@@ -217,6 +218,15 @@ test("warns only about changed files of the template", () => {
     "src/core/code.ts",
     "src/core/new.ts",
   ]);
+});
+
+test("checks only the docs that belong to the project", () => {
+  write("project", { "docs/own.md": "See `src/app/old.ts`.\n" });
+  commit("project", "Add a doc");
+
+  expect(run("check-repository").output).toBe(
+    'docs/own.md: "src/app/old.ts" does not exist\n',
+  );
 });
 
 /** As GitHub and /new-project do it. */

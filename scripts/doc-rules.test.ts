@@ -8,12 +8,14 @@ function check(text: string, doc = "docs/start.md"): string[] {
     "docs/guide.md": guide,
     "src/app/main.ts": "",
     "README.md": "",
+    "server/src/index.ts": "",
     [doc]: text,
   };
   return findDeadReferences(doc, {
     files: Object.keys(contents),
     scripts: ["check", "build:app"],
     read: (file) => contents[file] ?? "",
+    isIgnored: (file) => file === "server/.env",
   });
 }
 
@@ -22,6 +24,7 @@ test.each([
   ["a command with a placeholder", "Run `npm run build:<name>`."],
   ["the words npm run outside of code", "You can start npm run scripts."],
   ["a file and a folder", "See `src/app/main.ts` in `src/app/`."],
+  ["a file that Git ignores", "Put the key into `server/.env`."],
   ["a path on the website", "The build is in `branches/login/`."],
   ["a file name alone", "Add a file such as `fr.ts`."],
   ["a path with a placeholder", "See `src/<product>/main.ts`."],
@@ -50,6 +53,11 @@ test.each([
   ],
   ["a file", "See `src/app/old.ts`.", '"src/app/old.ts" does not exist'],
   ["a folder", "See `src/old/`.", '"src/old/" does not exist'],
+  [
+    "a link with a single %",
+    "[Old](100%.md)",
+    'the link "100%.md" leads nowhere',
+  ],
   ["a link", "[Old](old.md)", 'the link "old.md" leads nowhere'],
   [
     "a link to a heading",
@@ -61,10 +69,14 @@ test.each([
   expect(check(text)).toEqual([`docs/start.md: ${problem}`]);
 });
 
-test("leaves out lists of changes and files that are no docs", () => {
+test("accepts a path from the folder of the doc", () => {
+  expect(check("See `src/index.ts`.", "server/README.md")).toEqual([]);
+  expect(check("See `src/index.ts`.")).toHaveLength(1);
+});
+
+test("leaves out lists of changes", () => {
   const text = "`npm run old`";
 
   expect(check(text, "TEMPLATE_CHANGES.md")).toEqual([]);
   expect(check(text, "docs/CHANGELOG.md")).toEqual([]);
-  expect(check(text, "src/app/notes.ts")).toEqual([]);
 });

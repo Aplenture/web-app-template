@@ -7,6 +7,8 @@ export interface Repository {
   /** The names of all npm scripts. */
   readonly scripts: readonly string[];
   readonly read: (file: string) => string;
+  /** Tells whether Git ignores a path, such as a build or a file with a password. */
+  readonly isIgnored: (file: string) => boolean;
 }
 
 /** A list of changes names files of the past, which may be gone. */
@@ -19,7 +21,7 @@ export function findDeadReferences(
   doc: string,
   repository: Repository,
 ): string[] {
-  if (!doc.endsWith(".md") || history.test(doc)) return [];
+  if (history.test(doc)) return [];
   const text = repository.read(doc);
   const prose = text.replaceAll(codeBlock, "");
   const spans = [...prose.matchAll(codeSpan)].map(([, , code = ""]) => code);
@@ -27,7 +29,7 @@ export function findDeadReferences(
 
   return [
     ...findDeadCommands(code, repository),
-    ...findDeadPaths(spans, repository),
+    ...findDeadPaths(doc, spans, repository),
     ...findDeadLinks(doc, prose.replaceAll(codeSpan, ""), repository),
   ].map((problem) => `${doc}: ${problem}`);
 }
@@ -42,16 +44,22 @@ function findDeadCommands(code: string, { scripts }: Repository): string[] {
 
 /**
  * Checks only paths that start with a folder of the repository. Others, such as "main/", can be a
- * place on the website, and a file name alone can be an example.
+ * place on the website, and a file name alone can be an example. A doc in a subfolder may also name
+ * paths from there.
  */
 function findDeadPaths(
+  doc: string,
   spans: readonly string[],
-  { files }: Repository,
+  { files, isIgnored }: Repository,
 ): string[] {
   return spans
     .filter((span) => /^[\w.-]+\/[\w./-]*$/u.test(span))
     .filter((span) => exists(`${span.split("/")[0]}/`, files))
-    .filter((span) => !exists(span, files))
+    .filter((span) =>
+      [span, path.posix.join(path.posix.dirname(doc), span)].every(
+        (target) => !exists(target, files) && !isIgnored(target),
+      ),
+    )
     .map((span) => `"${span}" does not exist`);
 }
 
@@ -64,15 +72,24 @@ function findDeadLinks(
     .map(([, link = ""]) => link)
     .filter((link) => !/^([a-z][a-z\d+.-]*:|\/\/)/iu.test(link))
     .filter((link) => {
-      const [address = "", anchor] = link.split("#");
-      const target = resolveLink(doc, decodeURI(address));
+      const [address = "", anchor] = decodeLink(link).split("#");
+      const target = resolveLink(doc, address);
       // Such a link leads to another page of GitHub, for example "../../releases".
       if (target.startsWith("../")) return false;
       if (!exists(target, files)) return true;
       if (anchor === undefined || !target.endsWith(".md")) return false;
-      return !hasHeading(read(target), decodeURI(anchor));
+      return !hasHeading(read(target), anchor);
     })
     .map((link) => `the link "${link}" leads nowhere`);
+}
+
+/** A single "%" is no valid code for a letter, so the link stays as it is. */
+function decodeLink(link: string): string {
+  try {
+    return decodeURI(link);
+  } catch {
+    return link;
+  }
 }
 
 function resolveLink(doc: string, address: string): string {

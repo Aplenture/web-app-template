@@ -18,5 +18,3 @@ For Claude, only in the template repository. `/new-project` removes this file fr
   `scripts/setup-rules.ts`.
 - Nothing may depend on a public repository or a paid GitHub plan, because projects can be private.
 - Docs for the project owner describe a project, not this repository.
-- The checks of a project fail if a doc names a path that is missing there. So docs that an update brings
-  never name a path of a file that only this repository has, or of a single file in `src/app/`.

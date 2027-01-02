@@ -149,6 +149,8 @@ the same everywhere. Checks that do not depend on each other run at the same tim
 - **Docs:** the check finds only references that lead nowhere. Whether a text is still right needs
   judgement, so `/finish-branch` and the review look at that. No check demands a change of the docs in
   every branch, because it could not tell whether that change is right.
+- **Docs of the template** are checked only in the template. A project may have deleted files that they
+  name.
 - **Claude Code hooks** are not used, because Claude's cloud threads do not run them. A rule that relied
   on them would silently not apply there.
 
@@ -214,8 +216,8 @@ variable `DEPLOY` skip it, which costs no computing time.
   builds and leaves the rest to the next deploy.
 - **curl** does the upload, because every machine of GitHub has it. It refuses a server without encryption
   or with a wrong certificate, and gets the password through its standard input.
-- **Tests:** the template repository tests the upload against a small FTPS server of its
-  own, which refuses every command for reading.
+- **Tests:** the template repository tests the upload against a small FTPS server in
+  `scripts/ftps-test-server.ts`, which refuses every command for reading.
 
 ## Rules for Claude
 

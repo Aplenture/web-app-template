@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { findDeadReferences } from "./doc-rules.ts";
@@ -7,6 +7,7 @@ import {
   findProductionDependencies,
   findWorkflowProblems,
 } from "./repository-rules.ts";
+import { templateFileFinder } from "./template-files.ts";
 
 const listFiles = [
   "ls-files",
@@ -34,7 +35,11 @@ const repository = {
       Object.keys(JSON.parse(readFileSync(file, "utf8")).scripts ?? {}),
     ),
   read: (file: string) => readFileSync(file, "utf8"),
+  isIgnored: (file: string) =>
+    spawnSync("git", ["check-ignore", "--quiet", "--", file]).status === 0,
 };
+// The template has checked its own docs. A project may have deleted files that they name.
+const isFromTemplate = templateFileFinder();
 const problems = findProductionDependencies(packageJson);
 
 for (const file of listed) {
@@ -50,7 +55,8 @@ for (const file of files) {
   // Binary files such as images contain a zero byte and have no readable text.
   const text = content.includes(0) ? "" : content.toString("utf8");
   problems.push(...findForeignLetters(file, text));
-  problems.push(...findDeadReferences(file, repository));
+  if (file.endsWith(".md") && !isFromTemplate(file))
+    problems.push(...findDeadReferences(file, repository));
   if (/^\.github\/.*\.ya?ml$/u.test(file))
     problems.push(...findWorkflowProblems(file, text));
 }
