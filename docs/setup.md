@@ -73,8 +73,9 @@ with FTPS, which almost every web host offers.
 3. Add the variable `DEPLOY` with the value `on` on the same page under **Variables**.
 4. Open **Actions**, **Deploy**, and click **Run workflow**. The first run uploads everything.
 
-Use the server name from the documentation of your web host, because the certificate of the server has to
-contain it. If the account does not start in the folder of the website, add the folder, as in
+Write `FTPS_SERVER` without `https://` or `ftp://` in front, and without spaces or a line break. Use the
+server name from the documentation of your web host, because the certificate of the server has to contain
+it. If the account does not start in the folder of the website, add the folder, as in
 `ftp.example.com/httpdocs`. If your web host names port 990, add it, as in `ftp.example.com:990`.
 
 The deploy changes only files that it has uploaded itself. But it replaces a file with the same name, such as an
