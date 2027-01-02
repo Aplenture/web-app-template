@@ -78,6 +78,10 @@ server name from the documentation of your web host, because the certificate of 
 it. If the account does not start in the folder of the website, add the folder, as in
 `ftp.example.com/httpdocs`. If your web host names port 990, add it, as in `ftp.example.com:990`.
 
+Switch on HTTPS for the website at your web host before the first visitors come. Browsers treat the
+addresses with `http://` and `https://` as two websites, so visitors lose their stored data if you change
+it later.
+
 The deploy changes only files that it has uploaded itself. But it replaces a file with the same name, such as an
 `index.html` in the top folder, so start with an empty folder.
 
